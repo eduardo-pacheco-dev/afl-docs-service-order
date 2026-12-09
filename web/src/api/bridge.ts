@@ -1,0 +1,80 @@
+import type { OrdersApi, ServiceOrder, ServiceOrderInput } from '../types'
+
+interface ScriptRunner {
+  withSuccessHandler(callback: (value: unknown) => void): ScriptRunner
+  withFailureHandler(callback: (error: { message?: string }) => void): ScriptRunner
+  [member: string]: unknown
+}
+
+declare global {
+  interface Window {
+    google?: {
+      script?: {
+        run?: ScriptRunner
+      }
+    }
+  }
+}
+
+const SERVER_METHODS = {
+  list: 'getServiceOrders',
+  create: 'createServiceOrder',
+  update: 'updateServiceOrder',
+  remove: 'deleteServiceOrder',
+} as const
+
+function getRunner(): ScriptRunner | undefined {
+  return window.google?.script?.run
+}
+
+export function isAppsScriptHost(): boolean {
+  return Boolean(getRunner())
+}
+
+function call<T>(method: string, ...args: unknown[]): Promise<T> {
+  const runner = getRunner()
+
+  if (!runner) {
+    return Promise.reject(
+      new Error(
+        'A planilha está disponível somente quando a aplicação é aberta pela URL publicada do Apps Script.',
+      ),
+    )
+  }
+
+  return new Promise<T>((resolve, reject) => {
+    const chained = runner
+      .withSuccessHandler((value) => resolve(value as T))
+      .withFailureHandler((error) =>
+        reject(new Error(error?.message || 'Erro inesperado no servidor.')),
+      )
+
+    const serverFunction = chained[method]
+    if (typeof serverFunction !== 'function') {
+      reject(new Error(`Função do servidor não encontrada: ${method}.`))
+      return
+    }
+
+    ;(serverFunction as (...params: unknown[]) => void).apply(chained, args)
+  })
+}
+
+export const bridgeApi: OrdersApi = {
+  mode: 'sheets',
+
+  list() {
+    return call<ServiceOrder[]>(SERVER_METHODS.list)
+  },
+
+  create(input: ServiceOrderInput) {
+    return call<ServiceOrder>(SERVER_METHODS.create, input)
+  },
+
+  update(id: string, input: ServiceOrderInput) {
+    return call<ServiceOrder>(SERVER_METHODS.update, id, input)
+  },
+
+  async remove(id: string) {
+    await call<{ id: string }>(SERVER_METHODS.remove, id)
+  },
+}
