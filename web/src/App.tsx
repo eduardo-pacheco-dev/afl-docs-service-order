@@ -36,6 +36,7 @@ import {
   PRIORITY_OPTIONS,
   STATUS_OPTIONS,
   type OrderAttachmentInput,
+  type OrderCommentInput,
   type ServiceOrder,
   type ServiceOrderInput,
   type ServiceOrderPriority,
@@ -224,6 +225,23 @@ function App() {
     return updated
   }
 
+  async function handleAddComment(
+    orderId: string,
+    input: OrderCommentInput,
+  ): Promise<ServiceOrder> {
+    const updated = await api.addComment(orderId, input)
+    setOrders((previous) => previous.map((order) => (order.id === updated.id ? updated : order)))
+    setToast({ kind: 'success', title: 'Comentário adicionado', subtitle: updated.numeroOS })
+    return updated
+  }
+
+  async function handleRemoveComment(orderId: string, commentId: string): Promise<ServiceOrder> {
+    const updated = await api.removeComment(orderId, commentId)
+    setOrders((previous) => previous.map((order) => (order.id === updated.id ? updated : order)))
+    setToast({ kind: 'success', title: 'Comentário removido', subtitle: updated.numeroOS })
+    return updated
+  }
+
   function requestDelete(order: ServiceOrder): void {
     setDeleting(order)
     setDeleteOpen(true)
@@ -381,6 +399,8 @@ function App() {
             onDelete={requestDelete}
             onUploadAttachment={handleUploadAttachment}
             onRemoveAttachment={handleRemoveAttachment}
+            onAddComment={handleAddComment}
+            onRemoveComment={handleRemoveComment}
           />
         ) : (
           <>

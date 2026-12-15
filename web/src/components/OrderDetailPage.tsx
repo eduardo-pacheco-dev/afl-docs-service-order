@@ -15,9 +15,12 @@ import {
   StructuredListRow,
   StructuredListWrapper,
   Tag,
+  TextArea,
+  TextInput,
   Tile,
 } from '@carbon/react'
 import {
+  AddComment,
   Document,
   DocumentBlank,
   DocumentPdf,
@@ -29,7 +32,13 @@ import {
   TrashCan,
   WarningFilled,
 } from '@carbon/icons-react'
-import type { OrderAttachment, OrderAttachmentInput, ServiceOrder } from '../types'
+import type {
+  OrderAttachment,
+  OrderAttachmentInput,
+  OrderComment,
+  OrderCommentInput,
+  ServiceOrder,
+} from '../types'
 import {
   errorMessage,
   formatCurrency,
@@ -90,6 +99,17 @@ interface OrderDetailPageProps {
     attachmentId: string,
     attachmentName: string,
   ) => Promise<ServiceOrder>
+  onAddComment: (orderId: string, input: OrderCommentInput) => Promise<ServiceOrder>
+  onRemoveComment: (orderId: string, commentId: string) => Promise<ServiceOrder>
+}
+
+function commentInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '?'
+  return parts
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
 }
 
 function attachmentExtension(name: string): string {
@@ -161,18 +181,41 @@ export function OrderDetailPage({
   onDelete,
   onUploadAttachment,
   onRemoveAttachment,
+  onAddComment,
+  onRemoveComment,
 }: OrderDetailPageProps) {
   const [attachmentsBusy, setAttachmentsBusy] = useState(false)
   const [uploadStatus, setUploadStatus] = useState('')
   const [deletingAttachmentId, setDeletingAttachmentId] = useState<string | null>(null)
   const [attachmentError, setAttachmentError] = useState<string | null>(null)
 
+  const [commentAuthor, setCommentAuthor] = useState('')
+  const [commentText, setCommentText] = useState('')
+  const [commentAttempted, setCommentAttempted] = useState(false)
+  const [commentBusy, setCommentBusy] = useState(false)
+  const [deletingCommentId, setDeletingCommentId] = useState<string | null>(null)
+  const [commentError, setCommentError] = useState<string | null>(null)
+
   useEffect(() => {
     setAttachmentError(null)
     setUploadStatus('')
     setAttachmentsBusy(false)
     setDeletingAttachmentId(null)
+    setCommentAuthor('')
+    setCommentText('')
+    setCommentAttempted(false)
+    setCommentBusy(false)
+    setDeletingCommentId(null)
+    setCommentError(null)
   }, [order?.id])
+
+  // O TextInput do Carbon não aplica role="alert" à mensagem de erro (como o
+  // TextArea faz). Marcamos a mensagem para que seja anunciada por leitores
+  // de tela assim que aparecer.
+  useEffect(() => {
+    if (!commentAttempted) return
+    document.getElementById('comment-author-error-msg')?.setAttribute('role', 'alert')
+  }, [commentAttempted, commentAuthor])
 
   async function handleAddFiles(
     addedFiles: Array<File & { invalidFileType?: boolean }>,
@@ -251,8 +294,53 @@ export function OrderDetailPage({
     }
   }
 
+  async function handleAddComment(): Promise<void> {
+    if (!order || commentBusy) return
+
+    setCommentAttempted(true)
+    setCommentError(null)
+
+    if (!commentAuthor.trim()) {
+      document.getElementById('comment-author')?.focus()
+      return
+    }
+    if (!commentText.trim()) {
+      document.getElementById('comment-text')?.focus()
+      return
+    }
+
+    setCommentBusy(true)
+    try {
+      await onAddComment(order.id, {
+        autor: commentAuthor.trim(),
+        texto: commentText.trim(),
+      })
+      setCommentText('')
+      setCommentAttempted(false)
+    } catch (error) {
+      setCommentError(errorMessage(error))
+    } finally {
+      setCommentBusy(false)
+    }
+  }
+
+  async function handleRemoveComment(comment: OrderComment): Promise<void> {
+    if (!order || commentBusy || deletingCommentId) return
+
+    setCommentError(null)
+    setDeletingCommentId(comment.id)
+    try {
+      await onRemoveComment(order.id, comment.id)
+    } catch (error) {
+      setCommentError(errorMessage(error))
+    } finally {
+      setDeletingCommentId(null)
+    }
+  }
+
   const overdue = order ? isOverdue(order) : false
   const attachments = order?.anexos ?? []
+  const comments = order?.comentarios ?? []
 
   const actions = useMemo<AppPageAction[]>(() => {
     const items: AppPageAction[] = [
@@ -603,6 +691,113 @@ export function OrderDetailPage({
                             </ContainedListItem>
                           )
                         })}
+                      </ContainedList>
+                    )}
+                  </Tile>
+                </section>
+
+                <section
+                  aria-labelledby="detail-comments-heading"
+                  className="detail-section detail-comments"
+                >
+                  <h2 id="detail-comments-heading" className="detail-section__title">
+                    Comentários <span className="detail-section__count">{comments.length}</span>
+                  </h2>
+
+                  <Tile className="comments-panel">
+                    <form
+                      className="comment-form"
+                      noValidate
+                      onSubmit={(event) => {
+                        event.preventDefault()
+                        void handleAddComment()
+                      }}
+                    >
+                      <TextInput
+                        id="comment-author"
+                        className="comment-form__author"
+                        labelText="Autor"
+                        placeholder="Seu nome"
+                        value={commentAuthor}
+                        maxLength={120}
+                        required
+                        invalid={commentAttempted && !commentAuthor.trim()}
+                        invalidText="Informe seu nome."
+                        onChange={(event) => setCommentAuthor(event.target.value)}
+                      />
+                      <TextArea
+                        id="comment-text"
+                        labelText="Comentário"
+                        placeholder="Escreva um comentário sobre a ordem de serviço..."
+                        rows={3}
+                        value={commentText}
+                        maxLength={2000}
+                        required
+                        invalid={commentAttempted && !commentText.trim()}
+                        invalidText="Escreva um comentário."
+                        onChange={(event) => setCommentText(event.target.value)}
+                      />
+                      <div className="comment-form__actions">
+                        <Button type="submit" renderIcon={AddComment} disabled={commentBusy}>
+                          {commentBusy ? 'Adicionando...' : 'Adicionar comentário'}
+                        </Button>
+                      </div>
+                    </form>
+
+                    {commentError && (
+                      <InlineNotification
+                        kind="error"
+                        lowContrast
+                        title="Não foi possível concluir a ação"
+                        subtitle={commentError}
+                        className="attachments-notification"
+                        aria-label="Fechar notificação"
+                        onCloseButtonClick={() => setCommentError(null)}
+                      />
+                    )}
+
+                    {comments.length === 0 ? (
+                      <p className="comments-empty">
+                        Nenhum comentário ainda. Seja o primeiro a comentar.
+                      </p>
+                    ) : (
+                      <ContainedList
+                        label="Histórico de comentários"
+                        kind="on-page"
+                        className="comments-list"
+                      >
+                        {[...comments].reverse().map((comment) => (
+                          <ContainedListItem
+                            key={comment.id}
+                            action={
+                              <Button
+                                kind="ghost"
+                                size="sm"
+                                hasIconOnly
+                                renderIcon={TrashCan}
+                                iconDescription={`Remover comentário de ${comment.autor}`}
+                                tooltipPosition="left"
+                                disabled={commentBusy || deletingCommentId === comment.id}
+                                onClick={() => void handleRemoveComment(comment)}
+                              />
+                            }
+                          >
+                            <div className="comment-item">
+                              <span className="comment-avatar" aria-hidden="true">
+                                {commentInitials(comment.autor)}
+                              </span>
+                              <div className="comment-body">
+                                <div className="comment-header">
+                                  <span className="comment-author">{comment.autor}</span>
+                                  <span className="comment-date">
+                                    {formatDateTime(comment.criadoEm)}
+                                  </span>
+                                </div>
+                                <p className="comment-text">{comment.texto}</p>
+                              </div>
+                            </div>
+                          </ContainedListItem>
+                        ))}
                       </ContainedList>
                     )}
                   </Tile>

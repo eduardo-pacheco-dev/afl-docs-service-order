@@ -28,6 +28,18 @@ export interface OrderAttachmentInput {
   conteudoBase64: string
 }
 
+export interface OrderComment {
+  id: string
+  autor: string
+  texto: string
+  criadoEm: string
+}
+
+export interface OrderCommentInput {
+  autor: string
+  texto: string
+}
+
 export interface ServiceOrder {
   id: string
   numeroOS: string
@@ -52,11 +64,12 @@ export interface ServiceOrder {
   criadoEm: string
   atualizadoEm: string
   anexos: OrderAttachment[]
+  comentarios: OrderComment[]
 }
 
 export type ServiceOrderInput = Omit<
   ServiceOrder,
-  'id' | 'numeroOS' | 'criadoEm' | 'atualizadoEm' | 'anexos'
+  'id' | 'numeroOS' | 'criadoEm' | 'atualizadoEm' | 'anexos' | 'comentarios'
 > & {
   numeroOS?: string
 }
@@ -69,4 +82,6 @@ export interface OrdersApi {
   remove(id: string): Promise<void>
   uploadAttachment(orderId: string, input: OrderAttachmentInput): Promise<ServiceOrder>
   removeAttachment(orderId: string, attachmentId: string): Promise<ServiceOrder>
+  addComment(orderId: string, input: OrderCommentInput): Promise<ServiceOrder>
+  removeComment(orderId: string, commentId: string): Promise<ServiceOrder>
 }

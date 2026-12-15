@@ -127,6 +127,8 @@ O React detecta `google.script.run` e usa o adaptador `web/src/api/bridge.ts`, q
 | Excluir | `deleteServiceOrder(id)` |
 | Enviar anexo | `uploadServiceOrderAttachment(orderId, file)` |
 | Remover anexo | `deleteServiceOrderAttachment(orderId, attachmentId)` |
+| Adicionar comentário | `addServiceOrderComment(orderId, comment)` |
+| Remover comentário | `deleteServiceOrderComment(orderId, commentId)` |
 
 Não há endpoints HTTP, tokens ou CORS: a chamada acontece dentro do App da Web e herda a permissão da implantação.
 
@@ -158,6 +160,7 @@ Aba `Ordens`, uma linha por ordem:
 | `observacoes` | Texto livre |
 | `criadoEm` / `atualizadoEm` | Timestamps ISO |
 | `anexos` | JSON com os metadados dos anexos (`id`, `nome`, `tipo`, `tamanho`, `url`, `criadoEm`); o conteúdo dos arquivos fica no Google Drive |
+| `comentarios` | JSON com a lista de comentários (`id`, `autor`, `texto`, `criadoEm`) |
 
 ## 6. Funcionalidades da interface
 
@@ -168,6 +171,7 @@ Aba `Ordens`, uma linha por ordem:
 - Tabela Carbon com ordenação em três estados (crescente, decrescente e sem ordenação), tags de status e prioridade, destaque de previsões atrasadas, coluna de ações fixa e rolagem horizontal
 - Página de detalhes da ordem em `#/ordens/:id`, aberta pelo número da OS ou pela ação Ver detalhes, com resumo em tiles, informações do serviço, prazos e identificadores em `StructuredList`, além das ações Voltar, Editar e Excluir
 - Seção de anexos na página de detalhes com `FileUploaderDropContainer` e `ContainedList`: envio por seleção ou arrastar e soltar, múltiplos arquivos, validação de tipo e tamanho, lista com nome, tipo, tamanho, data de envio, ação para abrir/baixar e remoção
+- Seção de comentários na coluna principal da página de detalhes: formulário com autor e comentário (`TextInput` e `TextArea`), validação e foco no primeiro campo inválido, contador, histórico com avatar de iniciais, autor, data/hora, quebra de linhas e remoção de comentários
 - Navegação por hash (`#/ordens` e `#/ordens/:id`) com suporte ao botão voltar do navegador e a links diretos para a página de detalhes
 - Estados de carregamento com `DataTableSkeleton`/`InlineLoading` e estados vazios distintos para lista sem cadastros, busca sem resultados e ordem não encontrada
 - Identificadores AFL Code, OC, OS, OS FAM entrega, OS FAM instalação, Site ID e End ID no cadastro
@@ -179,11 +183,12 @@ Aba `Ordens`, uma linha por ordem:
 
 ## Observações
 
-- **Persistência:** em produção, cada campo é gravado em sua própria coluna na aba `Ordens` (valores simples de texto/número). A coluna `anexos` guarda somente os metadados em JSON; o conteúdo dos arquivos fica no Google Drive. Nada é persistido no navegador/celular.
+- **Persistência:** em produção, cada campo é gravado em sua própria coluna na aba `Ordens` (valores simples de texto/número). As colunas `anexos` e `comentarios` guardam somente metadados em JSON; o conteúdo dos arquivos fica no Google Drive. Nada é persistido no navegador/celular.
+- **Comentários:** não há autenticação de usuários; o autor é informado manualmente no formulário e fica registrado com data/hora. O autor aceita até 120 caracteres e o texto até 2.000 caracteres. Comentários são exibidos do mais recente para o mais antigo e podem ser removidos na própria seção.
 - **Anexos:** os arquivos são salvos em uma pasta do Google Drive chamada **“AFL — Anexos das Ordens de Serviço”**, criada automaticamente no primeiro envio (o ID fica em `ATTACHMENT_FOLDER_ID` nas propriedades do script). São aceitos PDF, PNG, JPG, WEBP, DOC, DOCX, XLS, XLSX, CSV e TXT, com limite de **5 MB por arquivo**. O script tenta compartilhar cada arquivo como “qualquer pessoa com o link” para permitir a abertura pelo app; se a política do domínio bloquear, o anexo é salvo mesmo assim. Ao remover um anexo ou excluir a ordem, os arquivos correspondentes vão para a lixeira do Drive. O escopo `drive.file` foi adicionado em `appsscript.json`: após o `clasp push`, reautorize a aplicação e publique uma nova versão da implantação.
 - **Permissão:** com `executeAs: USER_DEPLOYING`, o script roda com a conta do publicador e acessa a planilha e os anexos no Drive mesmo que o visitante não tenha permissão neles. Com `access: ANYONE`, qualquer pessoa com a URL pode usar o app e gravar dados. Restrinja a implantação (por exemplo, domínio ou “qualquer pessoa com conta Google”) se os dados forem internos. Não há autenticação própria na aplicação.
 - **Cotas:** o Apps Script tem quotas diárias de execução e de tempo por chamada. Para muitos usuários simultâneos, considere paginação e/ou outro backend.
 - **Escala:** `getServiceOrders()` lê a aba inteira a cada listagem. Para milhares de linhas, adicione paginação/filtros no servidor.
-- **Tamanho:** o HTML único gerado tem cerca de 1,7 MB (260 kB gzip), dentro dos limites do Apps Script.
+- **Tamanho:** o HTML único gerado tem cerca de 1,7 MB (261 kB gzip), dentro dos limites do Apps Script.
 - **Tipografia:** o IBM Plex Sans e o IBM Plex Mono são carregados do CDN oficial da IBM (configuração `$use-akamai-cdn` do Carbon), permitido dentro do iframe do `HtmlService`.
 - **Rollup WASM:** `web/package.json` fixa `rollup` para `@rollup/wasm-node` via `overrides`. Isso contorna bloqueios de política do Windows ao binário nativo `.node` e não altera o comportamento do build. Em outro sistema operacional você pode remover o bloco `overrides`.

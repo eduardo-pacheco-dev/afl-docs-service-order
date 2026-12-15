@@ -1,4 +1,10 @@
-import type { OrderAttachmentInput, OrdersApi, ServiceOrder, ServiceOrderInput } from '../types'
+import type {
+  OrderAttachmentInput,
+  OrderCommentInput,
+  OrdersApi,
+  ServiceOrder,
+  ServiceOrderInput,
+} from '../types'
 
 interface ScriptRunner {
   withSuccessHandler(callback: (value: unknown) => void): ScriptRunner
@@ -23,6 +29,8 @@ const SERVER_METHODS = {
   remove: 'deleteServiceOrder',
   uploadAttachment: 'uploadServiceOrderAttachment',
   removeAttachment: 'deleteServiceOrderAttachment',
+  addComment: 'addServiceOrderComment',
+  removeComment: 'deleteServiceOrderComment',
 } as const
 
 function getRunner(): ScriptRunner | undefined {
@@ -86,5 +94,13 @@ export const bridgeApi: OrdersApi = {
 
   removeAttachment(orderId: string, attachmentId: string) {
     return call<ServiceOrder>(SERVER_METHODS.removeAttachment, orderId, attachmentId)
+  },
+
+  addComment(orderId: string, input: OrderCommentInput) {
+    return call<ServiceOrder>(SERVER_METHODS.addComment, orderId, input)
+  },
+
+  removeComment(orderId: string, commentId: string) {
+    return call<ServiceOrder>(SERVER_METHODS.removeComment, orderId, commentId)
   },
 }

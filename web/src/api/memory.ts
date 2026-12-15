@@ -1,4 +1,10 @@
-﻿import type { OrderAttachmentInput, OrdersApi, ServiceOrder, ServiceOrderInput } from '../types'
+﻿import type {
+  OrderAttachmentInput,
+  OrderCommentInput,
+  OrdersApi,
+  ServiceOrder,
+  ServiceOrderInput,
+} from '../types'
 
 /**
  * Modo de desenvolvimento: dados de exemplo apenas em memória.
@@ -39,6 +45,7 @@ function seedOrders(): ServiceOrder[] {
       criadoEm: now,
       atualizadoEm: now,
       anexos: [],
+      comentarios: [],
     },
     {
       id: 'seed-2',
@@ -64,6 +71,7 @@ function seedOrders(): ServiceOrder[] {
       criadoEm: now,
       atualizadoEm: now,
       anexos: [],
+      comentarios: [],
     },
     {
       id: 'seed-3',
@@ -89,6 +97,7 @@ function seedOrders(): ServiceOrder[] {
       criadoEm: now,
       atualizadoEm: now,
       anexos: [],
+      comentarios: [],
     },
   ]
 }
@@ -122,7 +131,7 @@ function nextNumeroOS(current: ServiceOrder[]): string {
 function toRecord(
   input: ServiceOrderInput,
   current: ServiceOrder[],
-): Omit<ServiceOrder, 'id' | 'anexos'> {
+): Omit<ServiceOrder, 'id' | 'anexos' | 'comentarios'> {
   const now = new Date().toISOString()
   return {
     numeroOS: input.numeroOS?.trim() || nextNumeroOS(current),
@@ -163,6 +172,7 @@ export const memoryApi: OrdersApi = {
       id: crypto.randomUUID(),
       ...toRecord(input, current),
       anexos: [],
+      comentarios: [],
     }
     replace([order, ...current])
     return delay(order)
@@ -182,6 +192,7 @@ export const memoryApi: OrdersApi = {
       criadoEm: existing.criadoEm,
       atualizadoEm: new Date().toISOString(),
       anexos: existing.anexos ?? [],
+      comentarios: existing.comentarios ?? [],
     }
 
     const next = [...current]
@@ -243,6 +254,62 @@ export const memoryApi: OrdersApi = {
     const updated: ServiceOrder = {
       ...existing,
       anexos: remaining,
+      atualizadoEm: new Date().toISOString(),
+    }
+
+    const next = [...current]
+    next[index] = updated
+    replace(next)
+    return delay(updated)
+  },
+
+  addComment(orderId: string, input: OrderCommentInput) {
+    const current = read()
+    const index = current.findIndex((order) => order.id === orderId)
+    if (index < 0) return Promise.reject(new Error('Ordem de serviço não encontrada.'))
+
+    const autor = input.autor.trim()
+    const texto = input.texto.trim()
+    if (!autor) return Promise.reject(new Error('Informe o autor do comentário.'))
+    if (!texto) return Promise.reject(new Error('Escreva um comentário.'))
+
+    const existing = current[index]
+    const now = new Date().toISOString()
+    const updated: ServiceOrder = {
+      ...existing,
+      comentarios: [
+        ...(existing.comentarios ?? []),
+        {
+          id: crypto.randomUUID(),
+          autor,
+          texto,
+          criadoEm: now,
+        },
+      ],
+      atualizadoEm: now,
+    }
+
+    const next = [...current]
+    next[index] = updated
+    replace(next)
+    return delay(updated)
+  },
+
+  removeComment(orderId: string, commentId: string) {
+    const current = read()
+    const index = current.findIndex((order) => order.id === orderId)
+    if (index < 0) return Promise.reject(new Error('Ordem de serviço não encontrada.'))
+
+    const existing = current[index]
+    const comments = existing.comentarios ?? []
+    const remaining = comments.filter((comment) => comment.id !== commentId)
+    if (remaining.length === comments.length) {
+      return Promise.reject(new Error('Comentário não encontrado.'))
+    }
+
+    const updated: ServiceOrder = {
+      ...existing,
+      comentarios: remaining,
       atualizadoEm: new Date().toISOString(),
     }
 
