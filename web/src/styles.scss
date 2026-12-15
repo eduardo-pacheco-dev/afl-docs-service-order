@@ -473,8 +473,9 @@ body {
   padding-block: spacing.$spacing-10;
 }
 
-.detail-attachments-grid {
+.detail-attachments {
   margin-block-start: spacing.$spacing-08;
+  margin-block-end: 0;
 }
 
 .attachments-panel {

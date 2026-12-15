@@ -502,6 +502,111 @@ export function OrderDetailPage({
                     )}
                   </p>
                 </section>
+
+                <section
+                  aria-labelledby="detail-attachments-heading"
+                  className="detail-section detail-attachments"
+                >
+                  <h2 id="detail-attachments-heading" className="detail-section__title">
+                    Anexos <span className="detail-section__count">{attachments.length}</span>
+                  </h2>
+
+                  <Tile className="attachments-panel">
+                    <div className="attachments-upload">
+                      <FileUploaderDropContainer
+                        id="order-attachments"
+                        labelText="Arraste arquivos aqui ou clique para enviar"
+                        multiple
+                        accept={ATTACHMENT_ACCEPT}
+                        maxFileSize={MAX_ATTACHMENT_BYTES}
+                        disabled={attachmentsBusy || deletingAttachmentId !== null}
+                        onAddFiles={(_event, { addedFiles }) => void handleAddFiles(addedFiles)}
+                      />
+                      <p className="attachments-helper">
+                        PDF, imagens, documentos do Office, CSV ou TXT, até 5 MB por arquivo.
+                      </p>
+                    </div>
+
+                    {attachmentError && (
+                      <InlineNotification
+                        kind="error"
+                        lowContrast
+                        title="Não foi possível concluir a ação"
+                        subtitle={attachmentError}
+                        className="attachments-notification"
+                        aria-label="Fechar notificação"
+                        onCloseButtonClick={() => setAttachmentError(null)}
+                      />
+                    )}
+
+                    {attachmentsBusy && (
+                      <div className="attachments-status">
+                        <InlineLoading description={uploadStatus || 'Enviando anexo...'} />
+                      </div>
+                    )}
+
+                    {attachments.length === 0 ? (
+                      <p className="attachments-empty">Nenhum anexo enviado ainda.</p>
+                    ) : (
+                      <ContainedList
+                        label="Arquivos enviados"
+                        kind="on-page"
+                        className="attachments-list"
+                      >
+                        {attachments.map((attachment) => {
+                          const isLocal = attachment.url.startsWith('data:')
+                          const AttachmentIcon = attachmentIcon(attachment)
+                          const extension = attachmentExtension(attachment.nome)
+
+                          return (
+                            <ContainedListItem
+                              key={attachment.id}
+                              renderIcon={AttachmentIcon}
+                              action={
+                                <div className="attachment-actions">
+                                  <Link
+                                    href={attachment.url}
+                                    target={isLocal ? undefined : '_blank'}
+                                    rel={isLocal ? undefined : 'noopener noreferrer'}
+                                    download={isLocal ? attachment.nome : undefined}
+                                    renderIcon={isLocal ? Download : Launch}
+                                    className="attachment-open"
+                                    aria-label={
+                                      isLocal
+                                        ? `Baixar ${attachment.nome}`
+                                        : `Abrir ${attachment.nome} em nova aba`
+                                    }
+                                  >
+                                    {isLocal ? 'Baixar' : 'Abrir'}
+                                  </Link>
+                                  <Button
+                                    kind="ghost"
+                                    size="sm"
+                                    hasIconOnly
+                                    renderIcon={TrashCan}
+                                    iconDescription={`Remover ${attachment.nome}`}
+                                    tooltipPosition="left"
+                                    disabled={
+                                      attachmentsBusy || deletingAttachmentId === attachment.id
+                                    }
+                                    onClick={() => void handleRemoveAttachment(attachment)}
+                                  />
+                                </div>
+                              }
+                            >
+                              <span className="attachment-name">{attachment.nome}</span>
+                              <span className="attachment-meta">
+                                {extension ? extension.toUpperCase() : 'ARQUIVO'} ·{' '}
+                                {formatFileSize(attachment.tamanho)} · Enviado em{' '}
+                                {formatDateTime(attachment.criadoEm)}
+                              </span>
+                            </ContainedListItem>
+                          )
+                        })}
+                      </ContainedList>
+                    )}
+                  </Tile>
+                </section>
               </Column>
 
               <Column sm={4} md={8} lg={6} className="detail-side-column">
@@ -610,115 +715,6 @@ export function OrderDetailPage({
                       </StructuredListRow>
                     </StructuredListBody>
                   </StructuredListWrapper>
-                </section>
-              </Column>
-            </Grid>
-
-            <Grid className="detail-attachments-grid">
-              <Column sm={4} md={8} lg={16}>
-                <section
-                  aria-labelledby="detail-attachments-heading"
-                  className="detail-section detail-attachments"
-                >
-                  <h2 id="detail-attachments-heading" className="detail-section__title">
-                    Anexos <span className="detail-section__count">{attachments.length}</span>
-                  </h2>
-
-                  <Tile className="attachments-panel">
-                    <div className="attachments-upload">
-                      <FileUploaderDropContainer
-                        id="order-attachments"
-                        labelText="Arraste arquivos aqui ou clique para enviar"
-                        multiple
-                        accept={ATTACHMENT_ACCEPT}
-                        maxFileSize={MAX_ATTACHMENT_BYTES}
-                        disabled={attachmentsBusy || deletingAttachmentId !== null}
-                        onAddFiles={(_event, { addedFiles }) => void handleAddFiles(addedFiles)}
-                      />
-                      <p className="attachments-helper">
-                        PDF, imagens, documentos do Office, CSV ou TXT, até 5 MB por arquivo.
-                      </p>
-                    </div>
-
-                    {attachmentError && (
-                      <InlineNotification
-                        kind="error"
-                        lowContrast
-                        title="Não foi possível concluir a ação"
-                        subtitle={attachmentError}
-                        className="attachments-notification"
-                        aria-label="Fechar notificação"
-                        onCloseButtonClick={() => setAttachmentError(null)}
-                      />
-                    )}
-
-                    {attachmentsBusy && (
-                      <div className="attachments-status">
-                        <InlineLoading description={uploadStatus || 'Enviando anexo...'} />
-                      </div>
-                    )}
-
-                    {attachments.length === 0 ? (
-                      <p className="attachments-empty">Nenhum anexo enviado ainda.</p>
-                    ) : (
-                      <ContainedList
-                        label="Arquivos enviados"
-                        kind="on-page"
-                        className="attachments-list"
-                      >
-                        {attachments.map((attachment) => {
-                          const isLocal = attachment.url.startsWith('data:')
-                          const AttachmentIcon = attachmentIcon(attachment)
-                          const extension = attachmentExtension(attachment.nome)
-
-                          return (
-                            <ContainedListItem
-                              key={attachment.id}
-                              renderIcon={AttachmentIcon}
-                              action={
-                                <div className="attachment-actions">
-                                  <Link
-                                    href={attachment.url}
-                                    target={isLocal ? undefined : '_blank'}
-                                    rel={isLocal ? undefined : 'noopener noreferrer'}
-                                    download={isLocal ? attachment.nome : undefined}
-                                    renderIcon={isLocal ? Download : Launch}
-                                    className="attachment-open"
-                                    aria-label={
-                                      isLocal
-                                        ? `Baixar ${attachment.nome}`
-                                        : `Abrir ${attachment.nome} em nova aba`
-                                    }
-                                  >
-                                    {isLocal ? 'Baixar' : 'Abrir'}
-                                  </Link>
-                                  <Button
-                                    kind="ghost"
-                                    size="sm"
-                                    hasIconOnly
-                                    renderIcon={TrashCan}
-                                    iconDescription={`Remover ${attachment.nome}`}
-                                    tooltipPosition="left"
-                                    disabled={
-                                      attachmentsBusy || deletingAttachmentId === attachment.id
-                                    }
-                                    onClick={() => void handleRemoveAttachment(attachment)}
-                                  />
-                                </div>
-                              }
-                            >
-                              <span className="attachment-name">{attachment.nome}</span>
-                              <span className="attachment-meta">
-                                {extension ? extension.toUpperCase() : 'ARQUIVO'} ·{' '}
-                                {formatFileSize(attachment.tamanho)} · Enviado em{' '}
-                                {formatDateTime(attachment.criadoEm)}
-                              </span>
-                            </ContainedListItem>
-                          )
-                        })}
-                      </ContainedList>
-                    )}
-                  </Tile>
                 </section>
               </Column>
             </Grid>
