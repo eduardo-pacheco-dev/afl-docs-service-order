@@ -9,10 +9,32 @@ const currencyFormatter = new Intl.NumberFormat('pt-BR', {
   currency: 'BRL',
 })
 
+const dateTimeFormatter = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+})
+
+const numberFormatter = new Intl.NumberFormat('pt-BR', {
+  maximumFractionDigits: 1,
+})
+
 export function formatDate(value: string): string {
   if (!value) return '—'
   const date = new Date(`${value}T00:00:00`)
   return Number.isNaN(date.getTime()) ? value : dateFormatter.format(date)
+}
+
+export function formatDateTime(value: string): string {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : dateTimeFormatter.format(date)
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 KB'
+  if (bytes < 1024) return `${Math.round(bytes)} B`
+  if (bytes < 1024 * 1024) return `${numberFormatter.format(bytes / 1024)} KB`
+  return `${numberFormatter.format(bytes / (1024 * 1024))} MB`
 }
 
 export function formatCurrency(value: string): string {

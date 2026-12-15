@@ -1,6 +1,7 @@
 import {
   Button,
   DataTableSkeleton,
+  Link,
   Table,
   TableBody,
   TableCell,
@@ -17,10 +18,12 @@ import {
   FilterReset,
   SearchLocate,
   TrashCan,
+  View,
   WarningFilled,
 } from '@carbon/icons-react'
-import type { ServiceOrder, ServiceOrderPriority, ServiceOrderStatus } from '../types'
+import type { ServiceOrder } from '../types'
 import { formatCurrency, formatDate, isOverdue } from '../format'
+import { PRIORITY_TAG, STATUS_TAG } from '../orderTags'
 
 export type SortKey =
   | 'numeroOS'
@@ -51,6 +54,7 @@ interface OrdersTableProps {
   sort: SortState
   onSort: (key: SortKey) => void
   onCreate: () => void
+  onView: (order: ServiceOrder) => void
   onEdit: (order: ServiceOrder) => void
   onDelete: (order: ServiceOrder) => void
   onClearFilters: () => void
@@ -76,21 +80,6 @@ const SKELETON_HEADERS = [...COLUMNS, { key: 'acoes', label: 'Ações' }].map(({
   key,
   header: label,
 }))
-
-const STATUS_TAG: Record<ServiceOrderStatus, 'gray' | 'blue' | 'purple' | 'green' | 'cool-gray'> = {
-  Aberta: 'cool-gray',
-  'Em andamento': 'blue',
-  'Aguardando peças': 'purple',
-  Concluída: 'green',
-  Cancelada: 'gray',
-}
-
-const PRIORITY_TAG: Record<ServiceOrderPriority, 'gray' | 'cool-gray' | 'magenta' | 'red'> = {
-  Baixa: 'gray',
-  Média: 'cool-gray',
-  Alta: 'magenta',
-  Urgente: 'red',
-}
 
 function SortableHeader({
   sortKey,
@@ -139,6 +128,7 @@ export function OrdersTable({
   sort,
   onSort,
   onCreate,
+  onView,
   onEdit,
   onDelete,
   onClearFilters,
@@ -223,7 +213,13 @@ export function OrdersTable({
               return (
                 <TableRow key={order.id}>
                   <TableCell>
-                    <span className="os-number">{order.numeroOS}</span>
+                    <Link
+                      href={`#/ordens/${encodeURIComponent(order.id)}`}
+                      className="os-number os-link"
+                      aria-label={`Ver detalhes da ordem ${order.numeroOS}`}
+                    >
+                      {order.numeroOS}
+                    </Link>
                   </TableCell>
                   <TableCell>
                     <span className="cell-code">{order.aflCode || '—'}</span>
@@ -277,6 +273,15 @@ export function OrdersTable({
                   <TableCell className="cell-value">{formatCurrency(order.valor)}</TableCell>
                   <TableCell>
                     <div className="row-actions">
+                      <Button
+                        kind="ghost"
+                        size="sm"
+                        hasIconOnly
+                        renderIcon={View}
+                        iconDescription={`Ver detalhes de ${order.numeroOS}`}
+                        tooltipPosition="left"
+                        onClick={() => onView(order)}
+                      />
                       <Button
                         kind="ghost"
                         size="sm"

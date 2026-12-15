@@ -54,6 +54,13 @@ body {
     z-index: 3;
   }
 
+  // Mantém o breadcrumb em uma única linha também no mobile, onde o Carbon
+  // empilha os itens por padrão e faria o texto vazar da barra de 40 px.
+  .cds--page-header__next .cds--breadcrumb {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
   // Em telas pequenas as ações ficam junto ao título; não repetimos os botões
   // na barra de breadcrumbs para não sobrepor o conteúdo.
   @include breakpoint.breakpoint-down(md) {
@@ -260,6 +267,14 @@ body {
   white-space: nowrap;
 }
 
+.os-link {
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
 .row-actions {
   display: flex;
   justify-content: flex-end;
@@ -309,6 +324,229 @@ body {
 
   margin: 0 0 spacing.$spacing-04;
   color: var(--cds-text-secondary);
+}
+
+.detail-summary-grid {
+  row-gap: spacing.$spacing-05;
+  margin-block-end: spacing.$spacing-08;
+}
+
+.detail-tile {
+  display: flex;
+  flex-direction: column;
+  gap: spacing.$spacing-04;
+  block-size: 100%;
+  min-block-size: 7rem;
+}
+
+.detail-tile__label {
+  @include type.type-style('label-01');
+
+  color: var(--cds-text-secondary);
+}
+
+.detail-tile__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: spacing.$spacing-02;
+}
+
+.detail-tile__value {
+  @include type.type-style('productive-heading-04');
+
+  color: var(--cds-text-primary);
+  font-variant-numeric: tabular-nums;
+
+  &--error {
+    color: var(--cds-text-error);
+  }
+
+  @include breakpoint.breakpoint-down(md) {
+    @include type.type-style('heading-03');
+  }
+}
+
+.detail-tile__empty {
+  @include type.type-style('heading-03');
+
+  color: var(--cds-text-secondary);
+}
+
+.detail-tile__flag {
+  @include type.type-style('helper-text-01');
+
+  font-weight: 600;
+}
+
+.detail-lists-grid {
+  row-gap: spacing.$spacing-07;
+  align-items: start;
+}
+
+.detail-section {
+  margin-block-end: spacing.$spacing-07;
+
+  &:last-child {
+    margin-block-end: 0;
+  }
+}
+
+.detail-section__title {
+  @include type.type-style('heading-03');
+
+  margin: 0 0 spacing.$spacing-04;
+  color: var(--cds-text-primary);
+}
+
+.detail-section__count {
+  @include type.type-style('label-01');
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding-inline: spacing.$spacing-03;
+  margin-inline-start: spacing.$spacing-02;
+  border-radius: 1rem;
+  background-color: var(--cds-layer-accent);
+  color: var(--cds-text-primary);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.detail-list {
+  background-color: var(--cds-layer);
+
+  .cds--structured-list-td {
+    vertical-align: top;
+    color: var(--cds-text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .cds--structured-list-row .cds--structured-list-td:first-of-type,
+  .cds--structured-list-row .cds--structured-list-th:first-of-type {
+    inline-size: 34%;
+  }
+
+  .cds--structured-list-row .cds--structured-list-td:first-of-type {
+    color: var(--cds-text-secondary);
+  }
+}
+
+.detail-side-column .detail-list {
+  .cds--structured-list-row .cds--structured-list-td:first-of-type,
+  .cds--structured-list-row .cds--structured-list-th:first-of-type {
+    inline-size: 46%;
+  }
+}
+
+.detail-text--prewrap {
+  white-space: pre-wrap;
+}
+
+.detail-empty {
+  color: var(--cds-text-secondary);
+}
+
+.detail-code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.detail-meta {
+  @include type.type-style('helper-text-01');
+
+  margin: spacing.$spacing-05 0 0;
+  color: var(--cds-text-secondary);
+}
+
+.detail-meta__value {
+  color: var(--cds-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.detail-loading {
+  display: flex;
+  justify-content: center;
+  padding-block: spacing.$spacing-10;
+}
+
+.detail-attachments-grid {
+  margin-block-start: spacing.$spacing-08;
+}
+
+.attachments-panel {
+  display: flex;
+  flex-direction: column;
+  gap: spacing.$spacing-05;
+
+  .cds--inline-notification {
+    margin-block: 0;
+    max-inline-size: none;
+  }
+}
+
+.attachments-upload {
+  .cds--file {
+    inline-size: 100%;
+    max-inline-size: 32rem;
+  }
+
+  .cds--file__drop-container {
+    max-inline-size: none;
+  }
+}
+
+.attachments-helper {
+  @include type.type-style('helper-text-01');
+
+  margin: spacing.$spacing-03 0 0;
+  color: var(--cds-text-secondary);
+}
+
+.attachments-status {
+  display: flex;
+  align-items: center;
+}
+
+.attachments-empty {
+  @include type.type-style('body-compact-01');
+
+  margin: 0;
+  color: var(--cds-text-secondary);
+}
+
+.attachments-list {
+  inline-size: 100%;
+}
+
+.attachment-name {
+  @include type.type-style('heading-compact-01');
+
+  display: block;
+  color: var(--cds-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.attachment-meta {
+  @include type.type-style('helper-text-01');
+
+  display: block;
+  margin-block-start: spacing.$spacing-02;
+  color: var(--cds-text-secondary);
+}
+
+.attachment-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: spacing.$spacing-03;
+}
+
+.attachment-open {
+  white-space: nowrap;
 }
 
 .order-form-grid {

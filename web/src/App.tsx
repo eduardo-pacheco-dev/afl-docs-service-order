@@ -1,16 +1,12 @@
-import { useEffect, useMemo, useState, type ComponentProps } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  Breadcrumb,
-  BreadcrumbItem,
   Button,
   Column,
   Dropdown,
   Grid,
   Header,
   HeaderName,
-  InlineNotification,
   Modal,
-  PageHeader,
   Search,
   SkipToContent,
   Tile,
@@ -27,11 +23,19 @@ import {
 } from '@carbon/icons-react'
 import { api } from './api'
 import { errorMessage } from './format'
+import { AppFeedback } from './components/AppFeedback'
+import {
+  AppPageHeader,
+  type AppPageAction,
+  type AppPageBreadcrumb,
+} from './components/AppPageHeader'
+import { OrderDetailPage } from './components/OrderDetailPage'
 import { OrderFormModal } from './components/OrderFormModal'
 import { OrdersTable, type SortKey, type SortState } from './components/OrdersTable'
 import {
   PRIORITY_OPTIONS,
   STATUS_OPTIONS,
+  type OrderAttachmentInput,
   type ServiceOrder,
   type ServiceOrderInput,
   type ServiceOrderPriority,
@@ -58,12 +62,14 @@ const ALL_PRIORITIES = 'Todas as prioridades'
 
 type StatusFilter = typeof ALL_STATUSES | ServiceOrderStatus
 type PriorityFilter = typeof ALL_PRIORITIES | ServiceOrderPriority
-type PageHeaderActions = NonNullable<
-  ComponentProps<typeof PageHeader.ContentPageActions>['actions']
->
 
 const STATUS_FILTER_ITEMS: StatusFilter[] = [ALL_STATUSES, ...STATUS_OPTIONS]
 const PRIORITY_FILTER_ITEMS: PriorityFilter[] = [ALL_PRIORITIES, ...PRIORITY_OPTIONS]
+
+const LIST_BREADCRUMBS: AppPageBreadcrumb[] = [
+  { label: 'Início', href: '#/ordens' },
+  { label: 'Ordens de serviço', current: true },
+]
 
 type ToastState = {
   kind: 'success' | 'error'
@@ -71,10 +77,28 @@ type ToastState = {
   subtitle?: string
 }
 
+type Route = { name: 'list' } | { name: 'detail'; orderId: string }
+
+function parseRouteFromHash(hash: string): Route | null {
+  if (hash === '#/ordens' || hash === '#/ordens/') return { name: 'list' }
+
+  const match = /^#\/ordens\/([^/?#]+)\/?$/.exec(hash)
+  if (!match) return null
+
+  try {
+    return { name: 'detail', orderId: decodeURIComponent(match[1]) }
+  } catch {
+    return { name: 'list' }
+  }
+}
+
 function App() {
   const [orders, setOrders] = useState<ServiceOrder[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [route, setRoute] = useState<Route>(
+    () => parseRouteFromHash(window.location.hash) ?? { name: 'list' },
+  )
 
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(ALL_STATUSES)
@@ -90,11 +114,26 @@ function App() {
   const [deletingBusy, setDeletingBusy] = useState(false)
 
   const [toast, setToast] = useState<ToastState | null>(null)
-  const [headerActionsClipped, setHeaderActionsClipped] = useState(false)
 
   useEffect(() => {
     void loadOrders()
   }, [])
+
+  useEffect(() => {
+    function handleHashChange(): void {
+      const hash = window.location.hash
+      // O SkipToContent usa #main-content; não é uma rota da aplicação.
+      if (hash === '#main-content') return
+      setRoute(parseRouteFromHash(hash) ?? { name: 'list' })
+    }
+
+    window.addEventListener('hashchange', handleHashChange)
+    return () => window.removeEventListener('hashchange', handleHashChange)
+  }, [])
+
+  useEffect(() => {
+    document.querySelector('.app-scroll')?.scrollTo({ top: 0 })
+  }, [route])
 
   useEffect(() => {
     if (!toast) return
@@ -112,6 +151,19 @@ function App() {
     } finally {
       setLoading(false)
     }
+  }
+
+  function goToList(): void {
+    const hash = window.location.hash
+    if (hash === '#/ordens' || hash === '' || hash === '#/') {
+      document.querySelector('.app-scroll')?.scrollTo({ top: 0 })
+      return
+    }
+    window.location.hash = '#/ordens'
+  }
+
+  function openDetail(order: ServiceOrder): void {
+    window.location.hash = `#/ordens/${encodeURIComponent(order.id)}`
   }
 
   function openCreate(): void {
@@ -151,6 +203,27 @@ function App() {
     }
   }
 
+  async function handleUploadAttachment(
+    orderId: string,
+    input: OrderAttachmentInput,
+  ): Promise<ServiceOrder> {
+    const updated = await api.uploadAttachment(orderId, input)
+    setOrders((previous) => previous.map((order) => (order.id === updated.id ? updated : order)))
+    setToast({ kind: 'success', title: 'Anexo enviado', subtitle: input.nome })
+    return updated
+  }
+
+  async function handleRemoveAttachment(
+    orderId: string,
+    attachmentId: string,
+    attachmentName: string,
+  ): Promise<ServiceOrder> {
+    const updated = await api.removeAttachment(orderId, attachmentId)
+    setOrders((previous) => previous.map((order) => (order.id === updated.id ? updated : order)))
+    setToast({ kind: 'success', title: 'Anexo removido', subtitle: attachmentName })
+    return updated
+  }
+
   function requestDelete(order: ServiceOrder): void {
     setDeleting(order)
     setDeleteOpen(true)
@@ -163,12 +236,17 @@ function App() {
 
   async function confirmDelete(): Promise<void> {
     if (!deleting) return
+    const removed = deleting
     setDeletingBusy(true)
     try {
-      await api.remove(deleting.id)
-      setOrders((previous) => previous.filter((order) => order.id !== deleting.id))
-      setToast({ kind: 'success', title: 'Ordem excluída', subtitle: deleting.numeroOS })
+      await api.remove(removed.id)
+      setOrders((previous) => previous.filter((order) => order.id !== removed.id))
+      setToast({ kind: 'success', title: 'Ordem excluída', subtitle: removed.numeroOS })
       setDeleteOpen(false)
+      if (route.name === 'detail' && route.orderId === removed.id) {
+        setRoute({ name: 'list' })
+        window.location.hash = '#/ordens'
+      }
     } catch (error) {
       setToast({ kind: 'error', title: 'Não foi possível excluir', subtitle: errorMessage(error) })
     } finally {
@@ -248,33 +326,30 @@ function App() {
     setPriorityFilter(ALL_PRIORITIES)
   }
 
-  const pageActions = useMemo<PageHeaderActions>(
+  const listActions = useMemo<AppPageAction[]>(
     () => [
       {
         id: 'refresh',
+        label: 'Atualizar',
+        icon: Renew,
+        kind: 'ghost',
+        disabled: loading,
+        overflowLabel: 'Atualizar ordens',
         onClick: () => void loadOrders(),
-        body: (
-          <Button kind="ghost" size="lg" renderIcon={Renew} disabled={loading}>
-            Atualizar
-          </Button>
-        ),
-        menuItem: { label: 'Atualizar ordens', disabled: loading },
       },
       {
         id: 'create',
+        label: 'Nova ordem',
+        icon: Add,
+        kind: 'primary',
         onClick: openCreate,
-        body: (
-          <Button size="lg" renderIcon={Add}>
-            Nova ordem
-          </Button>
-        ),
-        menuItem: { label: 'Nova ordem' },
       },
     ],
     [loading],
   )
 
-  const hasFeedback = api.mode === 'local' || loadError !== null
+  const selectedOrder =
+    route.name === 'detail' ? (orders.find((order) => order.id === route.orderId) ?? null) : null
 
   return (
     <>
@@ -285,7 +360,7 @@ function App() {
           prefix="AFL"
           onClick={(event) => {
             event.preventDefault()
-            document.querySelector('.app-scroll')?.scrollTo({ top: 0 })
+            goToList()
           }}
         >
           Ordens de Serviço
@@ -293,183 +368,152 @@ function App() {
       </Header>
 
       <div className="app-scroll">
-        <PageHeader.Root
-          role="region"
-          aria-label="Cabeçalho da página"
-          onContentActionsClipped={setHeaderActionsClipped}
-        >
-          <PageHeader.BreadcrumbBar
-            contentActions={
-              headerActionsClipped ? (
-                <PageHeader.ContentPageActions menuButtonLabel="Mais ações" actions={pageActions} />
-              ) : undefined
-            }
-          >
-            <Breadcrumb noTrailingSlash>
-              <BreadcrumbItem href="#main-content">Início</BreadcrumbItem>
-              <BreadcrumbItem isCurrentPage>Ordens de serviço</BreadcrumbItem>
-            </Breadcrumb>
-          </PageHeader.BreadcrumbBar>
-          <PageHeader.Content
-            title="Ordens de serviço"
-            pageActions={
-              <PageHeader.ContentPageActions menuButtonLabel="Mais ações" actions={pageActions} />
-            }
-          >
-            <PageHeader.ContentText subtitle="Acompanhe chamados, prazos e execução técnica em um só lugar." />
-          </PageHeader.Content>
-        </PageHeader.Root>
+        {route.name === 'detail' ? (
+          <OrderDetailPage
+            order={selectedOrder}
+            loading={loading}
+            localMode={api.mode === 'local'}
+            loadError={loadError}
+            onRetry={() => void loadOrders()}
+            onDismissError={() => setLoadError(null)}
+            onBack={goToList}
+            onEdit={openEdit}
+            onDelete={requestDelete}
+            onUploadAttachment={handleUploadAttachment}
+            onRemoveAttachment={handleRemoveAttachment}
+          />
+        ) : (
+          <>
+            <AppPageHeader
+              title="Ordens de serviço"
+              subtitle="Acompanhe chamados, prazos e execução técnica em um só lugar."
+              breadcrumbs={LIST_BREADCRUMBS}
+              actions={listActions}
+            />
 
-        <main id="main-content" className="app-main" tabIndex={-1}>
-          {hasFeedback && (
-            <Grid className="app-feedback">
-              <Column sm={4} md={8} lg={16}>
-                <div className="feedback-stack">
-                  {api.mode === 'local' && (
-                    <InlineNotification
-                      kind="info"
-                      lowContrast
-                      hideCloseButton
-                      title="Modo local de desenvolvimento"
-                      subtitle="Rodando fora do Google Apps Script: os dados de exemplo ficam apenas em memória. Publique no Apps Script para usar a planilha."
-                    />
-                  )}
-                  {loadError && (
-                    <div className="load-error">
-                      <InlineNotification
-                        kind="error"
-                        lowContrast
-                        title="Não foi possível carregar as ordens"
-                        subtitle={loadError}
-                        aria-label="Fechar notificação"
-                        onCloseButtonClick={() => setLoadError(null)}
-                      />
-                      <Button
-                        kind="tertiary"
-                        renderIcon={Renew}
-                        disabled={loading}
-                        onClick={() => void loadOrders()}
-                      >
-                        Tentar novamente
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              </Column>
-            </Grid>
-          )}
-
-          <section aria-label="Resumo das ordens">
-            <Grid className="metrics-grid">
-              <Column sm={2} md={2} lg={4}>
-                <Tile className="metric-tile">
-                  <span className="metric-tile__label">Total de ordens</span>
-                  <span className="metric-tile__value">{stats.total}</span>
-                  <DocumentBlank size={20} className="metric-tile__icon" aria-hidden="true" />
-                </Tile>
-              </Column>
-              <Column sm={2} md={2} lg={4}>
-                <Tile className="metric-tile">
-                  <span className="metric-tile__label">Em aberto</span>
-                  <span className="metric-tile__value">{stats.open}</span>
-                  <FolderOpen
-                    size={20}
-                    className="metric-tile__icon metric-tile__icon--info"
-                    aria-hidden="true"
-                  />
-                </Tile>
-              </Column>
-              <Column sm={2} md={2} lg={4}>
-                <Tile className="metric-tile">
-                  <span className="metric-tile__label">Em andamento</span>
-                  <span className="metric-tile__value">{stats.inProgress}</span>
-                  <InProgress
-                    size={20}
-                    className="metric-tile__icon metric-tile__icon--inverse"
-                    aria-hidden="true"
-                  />
-                </Tile>
-              </Column>
-              <Column sm={2} md={2} lg={4}>
-                <Tile className="metric-tile">
-                  <span className="metric-tile__label">Concluídas</span>
-                  <span className="metric-tile__value">{stats.done}</span>
-                  <CheckmarkOutline
-                    size={20}
-                    className="metric-tile__icon metric-tile__icon--success"
-                    aria-hidden="true"
-                  />
-                </Tile>
-              </Column>
-            </Grid>
-          </section>
-
-          <Grid>
-            <Column sm={4} md={8} lg={16}>
-              <div
-                className="orders-toolbar"
-                role="search"
-                aria-label="Buscar e filtrar ordens de serviço"
-              >
-                <Search
-                  size="lg"
-                  labelText="Buscar ordens de serviço"
-                  placeholder="Buscar por OS, cliente, vendor, responsável..."
-                  closeButtonLabelText="Limpar busca"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  onClear={() => setQuery('')}
-                />
-                <Dropdown
-                  id="filter-status"
-                  className="orders-filter"
-                  size="lg"
-                  titleText="Status"
-                  label={ALL_STATUSES}
-                  items={STATUS_FILTER_ITEMS}
-                  selectedItem={statusFilter}
-                  onChange={({ selectedItem }) => {
-                    if (selectedItem) setStatusFilter(selectedItem)
-                  }}
-                />
-                <Dropdown
-                  id="filter-priority"
-                  className="orders-filter"
-                  size="lg"
-                  titleText="Prioridade"
-                  label={ALL_PRIORITIES}
-                  items={PRIORITY_FILTER_ITEMS}
-                  selectedItem={priorityFilter}
-                  onChange={({ selectedItem }) => {
-                    if (selectedItem) setPriorityFilter(selectedItem)
-                  }}
-                />
-                <Button
-                  kind="ghost"
-                  size="lg"
-                  className="orders-toolbar__clear"
-                  renderIcon={FilterReset}
-                  disabled={!filtersActive}
-                  onClick={clearFilters}
-                >
-                  Limpar filtros
-                </Button>
-              </div>
-
-              <OrdersTable
-                orders={sorted}
-                totalCount={orders.length}
-                loading={loading}
-                sort={sort}
-                onSort={toggleSort}
-                onCreate={openCreate}
-                onEdit={openEdit}
-                onDelete={requestDelete}
-                onClearFilters={clearFilters}
+            <main id="main-content" className="app-main" tabIndex={-1}>
+              <AppFeedback
+                localMode={api.mode === 'local'}
+                loadError={loadError}
+                retrying={loading}
+                onRetry={() => void loadOrders()}
+                onDismissError={() => setLoadError(null)}
               />
-            </Column>
-          </Grid>
-        </main>
+
+              <section aria-label="Resumo das ordens">
+                <Grid className="metrics-grid">
+                  <Column sm={2} md={2} lg={4}>
+                    <Tile className="metric-tile">
+                      <span className="metric-tile__label">Total de ordens</span>
+                      <span className="metric-tile__value">{stats.total}</span>
+                      <DocumentBlank size={20} className="metric-tile__icon" aria-hidden="true" />
+                    </Tile>
+                  </Column>
+                  <Column sm={2} md={2} lg={4}>
+                    <Tile className="metric-tile">
+                      <span className="metric-tile__label">Em aberto</span>
+                      <span className="metric-tile__value">{stats.open}</span>
+                      <FolderOpen
+                        size={20}
+                        className="metric-tile__icon metric-tile__icon--info"
+                        aria-hidden="true"
+                      />
+                    </Tile>
+                  </Column>
+                  <Column sm={2} md={2} lg={4}>
+                    <Tile className="metric-tile">
+                      <span className="metric-tile__label">Em andamento</span>
+                      <span className="metric-tile__value">{stats.inProgress}</span>
+                      <InProgress
+                        size={20}
+                        className="metric-tile__icon metric-tile__icon--inverse"
+                        aria-hidden="true"
+                      />
+                    </Tile>
+                  </Column>
+                  <Column sm={2} md={2} lg={4}>
+                    <Tile className="metric-tile">
+                      <span className="metric-tile__label">Concluídas</span>
+                      <span className="metric-tile__value">{stats.done}</span>
+                      <CheckmarkOutline
+                        size={20}
+                        className="metric-tile__icon metric-tile__icon--success"
+                        aria-hidden="true"
+                      />
+                    </Tile>
+                  </Column>
+                </Grid>
+              </section>
+
+              <Grid>
+                <Column sm={4} md={8} lg={16}>
+                  <div
+                    className="orders-toolbar"
+                    role="search"
+                    aria-label="Buscar e filtrar ordens de serviço"
+                  >
+                    <Search
+                      size="lg"
+                      labelText="Buscar ordens de serviço"
+                      placeholder="Buscar por OS, cliente, vendor, responsável..."
+                      closeButtonLabelText="Limpar busca"
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      onClear={() => setQuery('')}
+                    />
+                    <Dropdown
+                      id="filter-status"
+                      className="orders-filter"
+                      size="lg"
+                      titleText="Status"
+                      label={ALL_STATUSES}
+                      items={STATUS_FILTER_ITEMS}
+                      selectedItem={statusFilter}
+                      onChange={({ selectedItem }) => {
+                        if (selectedItem) setStatusFilter(selectedItem)
+                      }}
+                    />
+                    <Dropdown
+                      id="filter-priority"
+                      className="orders-filter"
+                      size="lg"
+                      titleText="Prioridade"
+                      label={ALL_PRIORITIES}
+                      items={PRIORITY_FILTER_ITEMS}
+                      selectedItem={priorityFilter}
+                      onChange={({ selectedItem }) => {
+                        if (selectedItem) setPriorityFilter(selectedItem)
+                      }}
+                    />
+                    <Button
+                      kind="ghost"
+                      size="lg"
+                      className="orders-toolbar__clear"
+                      renderIcon={FilterReset}
+                      disabled={!filtersActive}
+                      onClick={clearFilters}
+                    >
+                      Limpar filtros
+                    </Button>
+                  </div>
+
+                  <OrdersTable
+                    orders={sorted}
+                    totalCount={orders.length}
+                    loading={loading}
+                    sort={sort}
+                    onSort={toggleSort}
+                    onCreate={openCreate}
+                    onView={openDetail}
+                    onEdit={openEdit}
+                    onDelete={requestDelete}
+                    onClearFilters={clearFilters}
+                  />
+                </Column>
+              </Grid>
+            </main>
+          </>
+        )}
       </div>
 
       <OrderFormModal
@@ -499,6 +543,14 @@ function App() {
         <p>
           Tem certeza de que deseja excluir a ordem <strong>{deleting?.numeroOS}</strong> de{' '}
           <strong>{deleting?.cliente}</strong>? Essa ação não pode ser desfeita.
+          {(deleting?.anexos?.length ?? 0) > 0 && (
+            <>
+              {' '}
+              {deleting?.anexos.length === 1
+                ? 'O anexo vinculado também será excluído.'
+                : `Os ${deleting?.anexos.length} anexos vinculados também serão excluídos.`}
+            </>
+          )}
         </p>
       </Modal>
 

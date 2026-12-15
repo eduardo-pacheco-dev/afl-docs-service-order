@@ -1,4 +1,4 @@
-﻿import type { OrdersApi, ServiceOrder, ServiceOrderInput } from '../types'
+﻿import type { OrderAttachmentInput, OrdersApi, ServiceOrder, ServiceOrderInput } from '../types'
 
 /**
  * Modo de desenvolvimento: dados de exemplo apenas em memória.
@@ -38,6 +38,7 @@ function seedOrders(): ServiceOrder[] {
       observacoes: 'Cliente pediu retorno até sexta pela manhã.',
       criadoEm: now,
       atualizadoEm: now,
+      anexos: [],
     },
     {
       id: 'seed-2',
@@ -62,6 +63,7 @@ function seedOrders(): ServiceOrder[] {
       observacoes: '',
       criadoEm: now,
       atualizadoEm: now,
+      anexos: [],
     },
     {
       id: 'seed-3',
@@ -86,6 +88,7 @@ function seedOrders(): ServiceOrder[] {
       observacoes: 'Serviço aprovado pelo síndico.',
       criadoEm: now,
       atualizadoEm: now,
+      anexos: [],
     },
   ]
 }
@@ -119,7 +122,7 @@ function nextNumeroOS(current: ServiceOrder[]): string {
 function toRecord(
   input: ServiceOrderInput,
   current: ServiceOrder[],
-): Omit<ServiceOrder, 'id'> {
+): Omit<ServiceOrder, 'id' | 'anexos'> {
   const now = new Date().toISOString()
   return {
     numeroOS: input.numeroOS?.trim() || nextNumeroOS(current),
@@ -151,14 +154,16 @@ export const memoryApi: OrdersApi = {
   mode: 'local',
 
   list() {
-    return delay(
-      read().sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm))),
-    )
+    return delay(read().sort((a, b) => String(b.criadoEm).localeCompare(String(a.criadoEm))))
   },
 
   create(input: ServiceOrderInput) {
     const current = read()
-    const order: ServiceOrder = { id: crypto.randomUUID(), ...toRecord(input, current) }
+    const order: ServiceOrder = {
+      id: crypto.randomUUID(),
+      ...toRecord(input, current),
+      anexos: [],
+    }
     replace([order, ...current])
     return delay(order)
   },
@@ -176,6 +181,7 @@ export const memoryApi: OrdersApi = {
       numeroOS: input.numeroOS?.trim() || existing.numeroOS,
       criadoEm: existing.criadoEm,
       atualizadoEm: new Date().toISOString(),
+      anexos: existing.anexos ?? [],
     }
 
     const next = [...current]
@@ -187,5 +193,62 @@ export const memoryApi: OrdersApi = {
   async remove(id: string) {
     replace(read().filter((order) => order.id !== id))
     await delay(undefined)
+  },
+
+  uploadAttachment(orderId: string, input: OrderAttachmentInput) {
+    const current = read()
+    const index = current.findIndex((order) => order.id === orderId)
+    if (index < 0) return Promise.reject(new Error('Ordem de serviço não encontrada.'))
+    if (!input.nome.trim() || !input.conteudoBase64) {
+      return Promise.reject(new Error('Arquivo inválido.'))
+    }
+
+    const existing = current[index]
+    const now = new Date().toISOString()
+    const tipo = input.tipo || 'application/octet-stream'
+    const updated: ServiceOrder = {
+      ...existing,
+      anexos: [
+        ...(existing.anexos ?? []),
+        {
+          id: crypto.randomUUID(),
+          nome: input.nome.trim(),
+          tipo,
+          tamanho: input.tamanho,
+          url: `data:${tipo};base64,${input.conteudoBase64}`,
+          criadoEm: now,
+        },
+      ],
+      atualizadoEm: now,
+    }
+
+    const next = [...current]
+    next[index] = updated
+    replace(next)
+    return delay(updated)
+  },
+
+  removeAttachment(orderId: string, attachmentId: string) {
+    const current = read()
+    const index = current.findIndex((order) => order.id === orderId)
+    if (index < 0) return Promise.reject(new Error('Ordem de serviço não encontrada.'))
+
+    const existing = current[index]
+    const attachments = existing.anexos ?? []
+    const remaining = attachments.filter((attachment) => attachment.id !== attachmentId)
+    if (remaining.length === attachments.length) {
+      return Promise.reject(new Error('Anexo não encontrado.'))
+    }
+
+    const updated: ServiceOrder = {
+      ...existing,
+      anexos: remaining,
+      atualizadoEm: new Date().toISOString(),
+    }
+
+    const next = [...current]
+    next[index] = updated
+    replace(next)
+    return delay(updated)
   },
 }
