@@ -1,6 +1,6 @@
 import {
   Button,
-  InlineLoading,
+  DataTableSkeleton,
   Table,
   TableBody,
   TableCell,
@@ -10,7 +10,15 @@ import {
   TableRow,
   Tag,
 } from '@carbon/react'
-import { Edit, TrashCan, WarningFilled } from '@carbon/icons-react'
+import {
+  Add,
+  DocumentBlank,
+  Edit,
+  FilterReset,
+  SearchLocate,
+  TrashCan,
+  WarningFilled,
+} from '@carbon/icons-react'
 import type { ServiceOrder, ServiceOrderPriority, ServiceOrderStatus } from '../types'
 import { formatCurrency, formatDate, isOverdue } from '../format'
 
@@ -29,9 +37,11 @@ export type SortKey =
   | 'endId'
   | 'valor'
 
+export type SortDirection = 'ASC' | 'DESC' | 'NONE'
+
 export interface SortState {
   key: SortKey
-  direction: 'asc' | 'desc'
+  direction: SortDirection
 }
 
 interface OrdersTableProps {
@@ -43,16 +53,37 @@ interface OrdersTableProps {
   onCreate: () => void
   onEdit: (order: ServiceOrder) => void
   onDelete: (order: ServiceOrder) => void
+  onClearFilters: () => void
 }
 
-const STATUS_TAG: Record<ServiceOrderStatus, 'gray' | 'blue' | 'purple' | 'green' | 'cool-gray'> =
-  {
-    Aberta: 'cool-gray',
-    'Em andamento': 'blue',
-    'Aguardando peças': 'purple',
-    Concluída: 'green',
-    Cancelada: 'gray',
-  }
+const COLUMNS: Array<{ key: SortKey; label: string; className?: string }> = [
+  { key: 'numeroOS', label: 'Nº OS' },
+  { key: 'aflCode', label: 'AFL Code' },
+  { key: 'oc', label: 'OC' },
+  { key: 'os', label: 'OS' },
+  { key: 'cliente', label: 'Cliente', className: 'col-cliente' },
+  { key: 'vendor', label: 'Vendor' },
+  { key: 'status', label: 'Status' },
+  { key: 'prioridade', label: 'Prioridade' },
+  { key: 'dataAbertura', label: 'Abertura' },
+  { key: 'dataPrevista', label: 'Previsão' },
+  { key: 'siteId', label: 'Site ID' },
+  { key: 'endId', label: 'End ID' },
+  { key: 'valor', label: 'Valor' },
+]
+
+const SKELETON_HEADERS = [...COLUMNS, { key: 'acoes', label: 'Ações' }].map(({ key, label }) => ({
+  key,
+  header: label,
+}))
+
+const STATUS_TAG: Record<ServiceOrderStatus, 'gray' | 'blue' | 'purple' | 'green' | 'cool-gray'> = {
+  Aberta: 'cool-gray',
+  'Em andamento': 'blue',
+  'Aguardando peças': 'purple',
+  Concluída: 'green',
+  Cancelada: 'gray',
+}
 
 const PRIORITY_TAG: Record<ServiceOrderPriority, 'gray' | 'cool-gray' | 'magenta' | 'red'> = {
   Baixa: 'gray',
@@ -65,20 +96,36 @@ function SortableHeader({
   sortKey,
   sort,
   onSort,
+  className,
   children,
 }: {
   sortKey: SortKey
   sort: SortState
   onSort: (key: SortKey) => void
+  className?: string
   children: string
 }) {
-  const active = sort.key === sortKey
+  const active = sort.key === sortKey && sort.direction !== 'NONE'
+
   return (
     <TableHeader
+      className={className}
       isSortable
       isSortHeader={active}
-      sortDirection={active ? (sort.direction === 'asc' ? 'ASC' : 'DESC') : 'NONE'}
+      sortDirection={active ? sort.direction : 'NONE'}
       onClick={() => onSort(sortKey)}
+      translateWithId={(_messageId, args) => {
+        const header = String(args?.header ?? '')
+        if (args?.isSortHeader) {
+          if (args.sortDirection === 'ASC') {
+            return `Ordenar por ${header} em ordem decrescente`
+          }
+          if (args.sortDirection === 'DESC') {
+            return `Remover a ordenação de ${header}`
+          }
+        }
+        return `Ordenar por ${header} em ordem crescente`
+      }}
     >
       {children}
     </TableHeader>
@@ -94,165 +141,168 @@ export function OrdersTable({
   onCreate,
   onEdit,
   onDelete,
+  onClearFilters,
 }: OrdersTableProps) {
+  if (loading && orders.length === 0) {
+    return (
+      <DataTableSkeleton
+        className="orders-table"
+        columnCount={SKELETON_HEADERS.length}
+        headers={SKELETON_HEADERS}
+        rowCount={4}
+        showHeader
+        showToolbar={false}
+        size="md"
+        aria-label="Carregando ordens de serviço"
+      />
+    )
+  }
+
+  const hasOrders = totalCount > 0
+  const description =
+    loading && totalCount === 0
+      ? 'Carregando ordens de serviço...'
+      : hasOrders
+        ? `${orders.length} de ${totalCount} ${totalCount === 1 ? 'ordem exibida' : 'ordens exibidas'}`
+        : 'Nenhuma ordem cadastrada'
+
   return (
-    <TableContainer
-      className="orders-table"
-      title="Ordens cadastradas"
-      description={`${orders.length} de ${totalCount} ordem(ns) exibida(s)`}
-    >
-      {loading && orders.length === 0 ? (
-        <div className="table-loading">
-          <InlineLoading description="Carregando ordens de serviço..." />
-        </div>
-      ) : (
-        <Table size="md" useZebraStyles aria-label="Ordens de serviço">
-          <TableHead>
+    <TableContainer className="orders-table" title="Ordens cadastradas" description={description}>
+      <Table size="md" isSortable useZebraStyles aria-label="Ordens de serviço">
+        <TableHead>
+          <TableRow>
+            {COLUMNS.map((column) => (
+              <SortableHeader
+                key={column.key}
+                sortKey={column.key}
+                sort={sort}
+                onSort={onSort}
+                className={column.className}
+              >
+                {column.label}
+              </SortableHeader>
+            ))}
+            <TableHeader className="actions-header">Ações</TableHeader>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {orders.length === 0 ? (
             <TableRow>
-              <SortableHeader sortKey="numeroOS" sort={sort} onSort={onSort}>
-                Nº OS
-              </SortableHeader>
-              <SortableHeader sortKey="aflCode" sort={sort} onSort={onSort}>
-                AFL Code
-              </SortableHeader>
-              <SortableHeader sortKey="oc" sort={sort} onSort={onSort}>
-                OC
-              </SortableHeader>
-              <SortableHeader sortKey="os" sort={sort} onSort={onSort}>
-                OS
-              </SortableHeader>
-              <SortableHeader sortKey="cliente" sort={sort} onSort={onSort}>
-                Cliente
-              </SortableHeader>
-              <SortableHeader sortKey="vendor" sort={sort} onSort={onSort}>
-                Vendor
-              </SortableHeader>
-              <SortableHeader sortKey="status" sort={sort} onSort={onSort}>
-                Status
-              </SortableHeader>
-              <SortableHeader sortKey="prioridade" sort={sort} onSort={onSort}>
-                Prioridade
-              </SortableHeader>
-              <SortableHeader sortKey="dataAbertura" sort={sort} onSort={onSort}>
-                Abertura
-              </SortableHeader>
-              <SortableHeader sortKey="dataPrevista" sort={sort} onSort={onSort}>
-                Previsão
-              </SortableHeader>
-              <SortableHeader sortKey="siteId" sort={sort} onSort={onSort}>
-                Site ID
-              </SortableHeader>
-              <SortableHeader sortKey="endId" sort={sort} onSort={onSort}>
-                End ID
-              </SortableHeader>
-              <SortableHeader sortKey="valor" sort={sort} onSort={onSort}>
-                Valor
-              </SortableHeader>
-              <TableHeader aria-label="Ações" className="actions-header">
-                Ações
-              </TableHeader>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {orders.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={14}>
-                  <div className="empty-state">
-                    <p className="empty-state__title">Nenhuma ordem de serviço encontrada</p>
-                    <p className="empty-state__text">
-                      Ajuste os filtros ou cadastre a primeira ordem.
-                    </p>
-                    <Button size="sm" onClick={onCreate}>
-                      Nova ordem de serviço
+              <TableCell colSpan={COLUMNS.length + 1}>
+                <div className="empty-state">
+                  {hasOrders ? (
+                    <SearchLocate size={32} className="empty-state__icon" aria-hidden="true" />
+                  ) : (
+                    <DocumentBlank size={32} className="empty-state__icon" aria-hidden="true" />
+                  )}
+                  <p className="empty-state__title">
+                    {hasOrders
+                      ? 'Nenhuma ordem de serviço encontrada'
+                      : 'Nenhuma ordem de serviço cadastrada'}
+                  </p>
+                  <p className="empty-state__text">
+                    {hasOrders
+                      ? 'Ajuste a busca ou os filtros para encontrar a ordem desejada.'
+                      : 'Cadastre a primeira ordem para começar a acompanhar chamados, prazos e execução técnica.'}
+                  </p>
+                  {hasOrders ? (
+                    <Button renderIcon={FilterReset} onClick={onClearFilters}>
+                      Limpar filtros
                     </Button>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              orders.map((order) => {
-                const overdue = isOverdue(order)
-                return (
-                  <TableRow key={order.id}>
-                    <TableCell>
-                      <span className="os-number">{order.numeroOS}</span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="cell-code">{order.aflCode || '—'}</span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="cell-code">{order.oc || '—'}</span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="cell-code">{order.os || '—'}</span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="cell-strong">{order.cliente}</span>
-                      {order.responsavel && (
-                        <span className="cell-muted cell-block">{order.responsavel}</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <span className="cell-block">{order.vendor}</span>
-                      <span className="cell-muted cell-truncate" title={order.descricao}>
-                        {order.descricao}
+                  ) : (
+                    <Button renderIcon={Add} onClick={onCreate}>
+                      Nova ordem
+                    </Button>
+                  )}
+                </div>
+              </TableCell>
+            </TableRow>
+          ) : (
+            orders.map((order) => {
+              const overdue = isOverdue(order)
+              return (
+                <TableRow key={order.id}>
+                  <TableCell>
+                    <span className="os-number">{order.numeroOS}</span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="cell-code">{order.aflCode || '—'}</span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="cell-code">{order.oc || '—'}</span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="cell-code">{order.os || '—'}</span>
+                  </TableCell>
+                  <TableCell className="col-cliente">
+                    <span className="cell-strong">{order.cliente}</span>
+                    {order.responsavel && (
+                      <span className="cell-muted cell-block">{order.responsavel}</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span className="cell-block">{order.vendor}</span>
+                    <span className="cell-muted cell-truncate" title={order.descricao}>
+                      {order.descricao}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <Tag type={STATUS_TAG[order.status]} size="sm">
+                      {order.status}
+                    </Tag>
+                  </TableCell>
+                  <TableCell>
+                    <Tag type={PRIORITY_TAG[order.prioridade]} size="sm">
+                      {order.prioridade}
+                    </Tag>
+                  </TableCell>
+                  <TableCell>{formatDate(order.dataAbertura)}</TableCell>
+                  <TableCell>
+                    {overdue ? (
+                      <span className="deadline-late" title="Previsão em atraso">
+                        <WarningFilled size={16} aria-hidden="true" />
+                        <span className="cds--visually-hidden">Em atraso: </span>
+                        {formatDate(order.dataPrevista)}
                       </span>
-                    </TableCell>
-                    <TableCell>
-                      <Tag type={STATUS_TAG[order.status]} size="sm">
-                        {order.status}
-                      </Tag>
-                    </TableCell>
-                    <TableCell>
-                      <Tag type={PRIORITY_TAG[order.prioridade]} size="sm">
-                        {order.prioridade}
-                      </Tag>
-                    </TableCell>
-                    <TableCell>{formatDate(order.dataAbertura)}</TableCell>
-                    <TableCell>
-                      {overdue ? (
-                        <span className="deadline-late">
-                          <WarningFilled size={14} aria-hidden /> {formatDate(order.dataPrevista)}
-                        </span>
-                      ) : (
-                        formatDate(order.dataPrevista)
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <span className="cell-code">{order.siteId || '—'}</span>
-                    </TableCell>
-                    <TableCell>
-                      <span className="cell-code">{order.endId || '—'}</span>
-                    </TableCell>
-                    <TableCell className="cell-value">{formatCurrency(order.valor)}</TableCell>
-                    <TableCell>
-                      <div className="row-actions">
-                        <Button
-                          kind="ghost"
-                          size="sm"
-                          hasIconOnly
-                          renderIcon={Edit}
-                          iconDescription="Editar"
-                          tooltipPosition="left"
-                          onClick={() => onEdit(order)}
-                        />
-                        <Button
-                          kind="ghost"
-                          size="sm"
-                          hasIconOnly
-                          renderIcon={TrashCan}
-                          iconDescription="Excluir"
-                          tooltipPosition="left"
-                          onClick={() => onDelete(order)}
-                        />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )
-              })
-            )}
-          </TableBody>
-        </Table>
-      )}
+                    ) : (
+                      formatDate(order.dataPrevista)
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span className="cell-code">{order.siteId || '—'}</span>
+                  </TableCell>
+                  <TableCell>
+                    <span className="cell-code">{order.endId || '—'}</span>
+                  </TableCell>
+                  <TableCell className="cell-value">{formatCurrency(order.valor)}</TableCell>
+                  <TableCell>
+                    <div className="row-actions">
+                      <Button
+                        kind="ghost"
+                        size="sm"
+                        hasIconOnly
+                        renderIcon={Edit}
+                        iconDescription={`Editar ${order.numeroOS}`}
+                        tooltipPosition="left"
+                        onClick={() => onEdit(order)}
+                      />
+                      <Button
+                        kind="ghost"
+                        size="sm"
+                        hasIconOnly
+                        renderIcon={TrashCan}
+                        iconDescription={`Excluir ${order.numeroOS}`}
+                        tooltipPosition="left"
+                        onClick={() => onDelete(order)}
+                      />
+                    </div>
+                  </TableCell>
+                </TableRow>
+              )
+            })
+          )}
+        </TableBody>
+      </Table>
     </TableContainer>
   )
 }

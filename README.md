@@ -158,17 +158,18 @@ Aba `Ordens`, uma linha por ordem:
 
 ## 6. Funcionalidades da interface
 
-- Resumo com total, ordens em aberto, em andamento e concluídas
-- Identificadores AFL Code, OC, OS, OS FAM Entrega, OS FAM Instalação, Site ID e End ID no cadastro
-- AFL Code, OC, OS, Site ID e End ID visíveis na tabela, com rolagem horizontal e coluna de ações fixa em telas menores
-- Busca por OS, cliente, vendor, descrição e responsável
-- Filtros por status e prioridade
-- Ordenação por colunas (OS, cliente, vendor, status, prioridade, datas e valor)
-- Destaque de previsões atrasadas
-- Criação e edição em modal com validação dos campos obrigatórios
-- Exclusão com confirmação
-- Notificações de sucesso/erro e estados de carregamento
-- Layout responsivo com tema Carbon `g10`
+- UI Shell (`Header`) e `PageHeader` do Carbon com breadcrumb, título, subtítulo e ações globais da página (Atualizar e Nova ordem); a barra de breadcrumbs permanece fixa ao rolar e reúne as ações quando o cabeçalho é recolhido
+- Resumo em tiles Carbon com total, ordens em aberto, em andamento e concluídas
+- Busca por OS, cliente, vendor, descrição e responsável com o componente `Search`
+- Filtros por status e prioridade com `Dropdown` e ação para limpar filtros
+- Tabela Carbon com ordenação em três estados (crescente, decrescente e sem ordenação), tags de status e prioridade, destaque de previsões atrasadas, coluna de ações fixa e rolagem horizontal
+- Estados de carregamento com `DataTableSkeleton` e estados vazios distintos para lista sem cadastros e busca sem resultados
+- Identificadores AFL Code, OC, OS, OS FAM entrega, OS FAM instalação, Site ID e End ID no cadastro
+- AFL Code, OC, OS, Site ID e End ID visíveis na tabela
+- Criação e edição em modal com seções, rolagem interna, validação dos campos obrigatórios e foco no primeiro campo inválido
+- Exclusão com modal de confirmação no estilo `danger`
+- Notificações de sucesso/erro, avisos e confirmação de ações
+- Layout responsivo em Grid 2x do Carbon, com tokens de cor, espaçamento e tipografia, tema `g10` e fontes IBM Plex Sans e IBM Plex Mono
 
 ## Observações
 
@@ -176,6 +177,6 @@ Aba `Ordens`, uma linha por ordem:
 - **Permissão:** com `executeAs: USER_DEPLOYING`, o script roda com a conta do publicador e acessa a planilha mesmo que o visitante não tenha permissão nela. Com `access: ANYONE`, qualquer pessoa com a URL pode usar o app e gravar dados. Restrinja a implantação (por exemplo, domínio ou “qualquer pessoa com conta Google”) se os dados forem internos. Não há autenticação própria na aplicação.
 - **Cotas:** o Apps Script tem quotas diárias de execução e de tempo por chamada. Para muitos usuários simultâneos, considere paginação e/ou outro backend.
 - **Escala:** `getServiceOrders()` lê a aba inteira a cada listagem. Para milhares de linhas, adicione paginação/filtros no servidor.
-- **Tamanho:** o HTML único gerado tem cerca de 1,5 MB (212 kB gzip), dentro dos limites do Apps Script.
-- **Tipografia:** o IBM Plex é carregado do CDN oficial da IBM (configuração `$use-akamai-cdn` do Carbon), permitido dentro do iframe do `HtmlService`.
+- **Tamanho:** o HTML único gerado tem cerca de 1,6 MB (250 kB gzip), dentro dos limites do Apps Script.
+- **Tipografia:** o IBM Plex Sans e o IBM Plex Mono são carregados do CDN oficial da IBM (configuração `$use-akamai-cdn` do Carbon), permitido dentro do iframe do `HtmlService`.
 - **Rollup WASM:** `web/package.json` fixa `rollup` para `@rollup/wasm-node` via `overrides`. Isso contorna bloqueios de política do Windows ao binário nativo `.node` e não altera o comportamento do build. Em outro sistema operacional você pode remover o bloco `overrides`.
