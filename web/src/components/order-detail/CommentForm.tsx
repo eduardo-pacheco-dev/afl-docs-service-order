@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Button, TextArea, TextInput } from '@carbon/react'
+import { useState, type FormEvent } from 'react'
+import { Button, InlineLoading, InlineNotification, TextArea } from '@carbon/react'
 import { AddComment } from '@carbon/icons-react'
 import type { OrderCommentInput } from '../../types'
+import { useCurrentUserEmail } from '../../hooks/useCurrentUserEmail'
 
 interface CommentFormProps {
   submitting: boolean
@@ -9,52 +10,52 @@ interface CommentFormProps {
 }
 
 export function CommentForm({ submitting, onSubmit }: CommentFormProps) {
-  const [author, setAuthor] = useState('')
+  const { email, loading } = useCurrentUserEmail()
   const [text, setText] = useState('')
   const [attempted, setAttempted] = useState(false)
-
-  // O TextInput do Carbon não aplica role="alert" à mensagem de erro (como o
-  // TextArea faz). Marcamos a mensagem para que seja anunciada por leitores
-  // de tela assim que aparecer.
-  useEffect(() => {
-    if (!attempted) return
-    document.getElementById('comment-author-error-msg')?.setAttribute('role', 'alert')
-  }, [attempted, author])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault()
     setAttempted(true)
 
-    if (!author.trim()) {
-      document.getElementById('comment-author')?.focus()
-      return
-    }
     if (!text.trim()) {
       document.getElementById('comment-text')?.focus()
       return
     }
 
-    const success = await onSubmit({ autor: author.trim(), texto: text.trim() })
+    const success = await onSubmit({ texto: text.trim() })
     if (success) {
       setText('')
       setAttempted(false)
     }
   }
 
+  if (loading) {
+    return (
+      <div className="attachments-status">
+        <InlineLoading description="Identificando usuário..." />
+      </div>
+    )
+  }
+
+  if (!email) {
+    return (
+      <InlineNotification
+        kind="warning"
+        lowContrast
+        hideCloseButton
+        title="E-mail não identificado"
+        subtitle="Não foi possível obter o e-mail da conta Google logada. Verifique se a implantação exige login com conta Google."
+        className="attachments-notification"
+      />
+    )
+  }
+
   return (
     <form className="comment-form" noValidate onSubmit={(event) => void handleSubmit(event)}>
-      <TextInput
-        id="comment-author"
-        className="comment-form__author"
-        labelText="Autor"
-        placeholder="Seu nome"
-        value={author}
-        maxLength={120}
-        required
-        invalid={attempted && !author.trim()}
-        invalidText="Informe seu nome."
-        onChange={(event) => setAuthor(event.target.value)}
-      />
+      <p className="comment-form__identity">
+        Comentando como <span className="comment-form__identity-email">{email}</span>
+      </p>
       <TextArea
         id="comment-text"
         labelText="Comentário"

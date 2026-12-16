@@ -5,11 +5,15 @@
 function addComment_(orderId, input) {
   if (!orderId) throw new Error('Informe o id da ordem.');
 
-  var autor = trim_(input && input.autor);
+  var autor = currentUserEmail_();
+  if (!autor) {
+    throw new Error(
+      'Não foi possível identificar o e-mail do usuário logado. Verifique se a aplicação exige login com conta Google.'
+    );
+  }
+
   var texto = trim_(input && input.texto);
-  if (!autor) throw new Error('Informe o autor do comentário.');
   if (!texto) throw new Error('Escreva um comentário.');
-  if (autor.length > 120) throw new Error('O nome do autor deve ter no máximo 120 caracteres.');
   if (texto.length > 2000) throw new Error('O comentário deve ter no máximo 2000 caracteres.');
 
   var lock = LockService.getScriptLock();

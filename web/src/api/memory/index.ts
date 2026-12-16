@@ -13,6 +13,8 @@ import { seedOrders, todayIso } from './seed'
  * Em produção o adaptador é o bridge.ts, que persiste na planilha.
  */
 
+const LOCAL_USER_EMAIL = 'usuario.local@afl.com.br'
+
 let orders: ServiceOrder[] = seedOrders()
 
 function read(): ServiceOrder[] {
@@ -174,14 +176,16 @@ export const memoryApi: OrdersApi = {
     return delay(updated)
   },
 
+  getCurrentUserEmail() {
+    return Promise.resolve(LOCAL_USER_EMAIL)
+  },
+
   addComment(orderId: string, input: OrderCommentInput) {
     const current = read()
     const index = current.findIndex((order) => order.id === orderId)
     if (index < 0) return Promise.reject(new Error('Ordem de serviço não encontrada.'))
 
-    const autor = input.autor.trim()
     const texto = input.texto.trim()
-    if (!autor) return Promise.reject(new Error('Informe o autor do comentário.'))
     if (!texto) return Promise.reject(new Error('Escreva um comentário.'))
 
     const existing = current[index]
@@ -192,7 +196,7 @@ export const memoryApi: OrdersApi = {
         ...(existing.comentarios ?? []),
         {
           id: crypto.randomUUID(),
-          autor,
+          autor: LOCAL_USER_EMAIL,
           texto,
           criadoEm: now,
         },

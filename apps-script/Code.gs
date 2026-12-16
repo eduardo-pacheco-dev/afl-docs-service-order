@@ -83,6 +83,10 @@ function deleteServiceOrderAttachment(orderId, attachmentId) {
   return deleteAttachment_(orderId, attachmentId);
 }
 
+function getCurrentUserEmail() {
+  return currentUserEmail_();
+}
+
 function addServiceOrderComment(orderId, comment) {
   return addComment_(orderId, comment);
 }

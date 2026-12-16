@@ -35,3 +35,11 @@ function moneyValue_(value) {
 function todayIso_() {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
 }
+
+function currentUserEmail_() {
+  try {
+    return trim_(Session.getActiveUser().getEmail()).toLowerCase();
+  } catch (error) {
+    return '';
+  }
+}

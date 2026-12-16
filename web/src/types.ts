@@ -36,7 +36,6 @@ export interface OrderComment {
 }
 
 export interface OrderCommentInput {
-  autor: string
   texto: string
 }
 
@@ -82,6 +81,7 @@ export interface OrdersApi {
   remove(id: string): Promise<void>
   uploadAttachment(orderId: string, input: OrderAttachmentInput): Promise<ServiceOrder>
   removeAttachment(orderId: string, attachmentId: string): Promise<ServiceOrder>
+  getCurrentUserEmail(): Promise<string>
   addComment(orderId: string, input: OrderCommentInput): Promise<ServiceOrder>
   removeComment(orderId: string, commentId: string): Promise<ServiceOrder>
 }

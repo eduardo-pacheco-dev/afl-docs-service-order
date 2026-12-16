@@ -29,6 +29,7 @@ const SERVER_METHODS = {
   remove: 'deleteServiceOrder',
   uploadAttachment: 'uploadServiceOrderAttachment',
   removeAttachment: 'deleteServiceOrderAttachment',
+  currentUserEmail: 'getCurrentUserEmail',
   addComment: 'addServiceOrderComment',
   removeComment: 'deleteServiceOrderComment',
 } as const
@@ -94,6 +95,10 @@ export const bridgeApi: OrdersApi = {
 
   removeAttachment(orderId: string, attachmentId: string) {
     return call<ServiceOrder>(SERVER_METHODS.removeAttachment, orderId, attachmentId)
+  },
+
+  getCurrentUserEmail() {
+    return call<string>(SERVER_METHODS.currentUserEmail)
   },
 
   addComment(orderId: string, input: OrderCommentInput) {
