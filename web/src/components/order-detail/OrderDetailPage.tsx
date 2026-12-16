@@ -1,7 +1,12 @@
 import { useMemo } from 'react'
 import { Column, Grid, Tag } from '@carbon/react'
 import { Edit, TrashCan, WarningFilled } from '@carbon/icons-react'
-import type { OrderAttachmentInput, OrderCommentInput, ServiceOrder } from '../../types'
+import type {
+  OrderAttachmentInput,
+  OrderCommentInput,
+  RequiredDocumentInput,
+  ServiceOrder,
+} from '../../types'
 import { isOverdue } from '../../format'
 import { PRIORITY_TAG, STATUS_TAG } from '../../orderTags'
 import { AppFeedback } from '../layout/AppFeedback'
@@ -13,6 +18,7 @@ import { OrderDetailState } from './OrderDetailState'
 import { OrderDetailSummary } from './OrderDetailSummary'
 import { OrderIdentifiersSection } from './OrderIdentifiersSection'
 import { OrderInfoSection } from './OrderInfoSection'
+import { RequiredDocumentsSection } from './RequiredDocumentsSection'
 
 interface OrderDetailPageProps {
   order: ServiceOrder | null
@@ -32,6 +38,13 @@ interface OrderDetailPageProps {
   ) => Promise<ServiceOrder>
   onAddComment: (orderId: string, input: OrderCommentInput) => Promise<ServiceOrder>
   onRemoveComment: (orderId: string, commentId: string) => Promise<ServiceOrder>
+  onAddRequiredDocument: (orderId: string, input: RequiredDocumentInput) => Promise<ServiceOrder>
+  onUploadRequiredDocumentFile: (
+    orderId: string,
+    documentId: string,
+    input: OrderAttachmentInput,
+  ) => Promise<ServiceOrder>
+  onRemoveRequiredDocument: (orderId: string, documentId: string) => Promise<ServiceOrder>
 }
 
 export function OrderDetailPage({
@@ -48,6 +61,9 @@ export function OrderDetailPage({
   onRemoveAttachment,
   onAddComment,
   onRemoveComment,
+  onAddRequiredDocument,
+  onUploadRequiredDocumentFile,
+  onRemoveRequiredDocument,
 }: OrderDetailPageProps) {
   const overdue = order ? isOverdue(order) : false
 
@@ -144,6 +160,14 @@ export function OrderDetailPage({
             <Grid className="detail-lists-grid">
               <Column sm={4} md={8} lg={10}>
                 <OrderInfoSection order={order} />
+                <RequiredDocumentsSection
+                  orderId={order.id}
+                  status={order.status}
+                  documents={order.documentosObrigatorios ?? []}
+                  onAdd={onAddRequiredDocument}
+                  onUploadFile={onUploadRequiredDocumentFile}
+                  onRemove={onRemoveRequiredDocument}
+                />
                 <OrderAttachmentsSection
                   orderId={order.id}
                   attachments={order.anexos ?? []}

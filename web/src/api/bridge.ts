@@ -2,6 +2,7 @@ import type {
   OrderAttachmentInput,
   OrderCommentInput,
   OrdersApi,
+  RequiredDocumentInput,
   ServiceOrder,
   ServiceOrderInput,
 } from '../types'
@@ -32,6 +33,9 @@ const SERVER_METHODS = {
   currentUserEmail: 'getCurrentUserEmail',
   addComment: 'addServiceOrderComment',
   removeComment: 'deleteServiceOrderComment',
+  addRequiredDocument: 'addServiceOrderRequiredDocument',
+  uploadRequiredDocumentFile: 'uploadServiceOrderRequiredDocumentFile',
+  removeRequiredDocument: 'deleteServiceOrderRequiredDocument',
 } as const
 
 function getRunner(): ScriptRunner | undefined {
@@ -107,5 +111,17 @@ export const bridgeApi: OrdersApi = {
 
   removeComment(orderId: string, commentId: string) {
     return call<ServiceOrder>(SERVER_METHODS.removeComment, orderId, commentId)
+  },
+
+  addRequiredDocument(orderId: string, input: RequiredDocumentInput) {
+    return call<ServiceOrder>(SERVER_METHODS.addRequiredDocument, orderId, input)
+  },
+
+  uploadRequiredDocumentFile(orderId: string, documentId: string, input: OrderAttachmentInput) {
+    return call<ServiceOrder>(SERVER_METHODS.uploadRequiredDocumentFile, orderId, documentId, input)
+  },
+
+  removeRequiredDocument(orderId: string, documentId: string) {
+    return call<ServiceOrder>(SERVER_METHODS.removeRequiredDocument, orderId, documentId)
   },
 }

@@ -4,6 +4,8 @@ import { PRIORITY_OPTIONS, STATUS_OPTIONS, type ServiceOrderInput } from '../../
 interface OrderFormFieldsProps {
   form: ServiceOrderInput
   attempted: boolean
+  completionBlocked: boolean
+  completionMessage: string
   onChange: <K extends keyof ServiceOrderInput>(key: K, value: ServiceOrderInput[K]) => void
 }
 
@@ -24,7 +26,13 @@ function FormSection({
   )
 }
 
-export function OrderFormFields({ form, attempted, onChange }: OrderFormFieldsProps) {
+export function OrderFormFields({
+  form,
+  attempted,
+  completionBlocked,
+  completionMessage,
+  onChange,
+}: OrderFormFieldsProps) {
   return (
     <Grid className="order-form-grid">
       <Column sm={4} md={8} lg={16}>
@@ -61,6 +69,8 @@ export function OrderFormFields({ form, attempted, onChange }: OrderFormFieldsPr
           id="order-status"
           labelText="Status"
           value={form.status}
+          invalid={attempted && completionBlocked}
+          invalidText={completionMessage}
           onChange={(event) =>
             onChange('status', event.target.value as ServiceOrderInput['status'])
           }

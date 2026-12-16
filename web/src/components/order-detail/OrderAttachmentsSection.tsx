@@ -117,7 +117,8 @@ export function OrderAttachmentsSection({
             onAddFiles={(_event, { addedFiles }) => void handleAddFiles(addedFiles)}
           />
           <p className="attachments-helper">
-            PDF, imagens, documentos do Office, CSV ou TXT, até 5 MB por arquivo.
+            Arquivos complementares da OS. PDF, imagens, documentos do Office, CSV ou TXT, até 5 MB
+            por arquivo.
           </p>
         </div>
 

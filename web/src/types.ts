@@ -39,6 +39,17 @@ export interface OrderCommentInput {
   texto: string
 }
 
+export interface RequiredDocument {
+  id: string
+  titulo: string
+  criadoEm: string
+  arquivo: OrderAttachment | null
+}
+
+export interface RequiredDocumentInput {
+  titulo: string
+}
+
 export interface ServiceOrder {
   id: string
   numeroOS: string
@@ -64,11 +75,18 @@ export interface ServiceOrder {
   atualizadoEm: string
   anexos: OrderAttachment[]
   comentarios: OrderComment[]
+  documentosObrigatorios: RequiredDocument[]
 }
 
 export type ServiceOrderInput = Omit<
   ServiceOrder,
-  'id' | 'numeroOS' | 'criadoEm' | 'atualizadoEm' | 'anexos' | 'comentarios'
+  | 'id'
+  | 'numeroOS'
+  | 'criadoEm'
+  | 'atualizadoEm'
+  | 'anexos'
+  | 'comentarios'
+  | 'documentosObrigatorios'
 > & {
   numeroOS?: string
 }
@@ -84,4 +102,11 @@ export interface OrdersApi {
   getCurrentUserEmail(): Promise<string>
   addComment(orderId: string, input: OrderCommentInput): Promise<ServiceOrder>
   removeComment(orderId: string, commentId: string): Promise<ServiceOrder>
+  addRequiredDocument(orderId: string, input: RequiredDocumentInput): Promise<ServiceOrder>
+  uploadRequiredDocumentFile(
+    orderId: string,
+    documentId: string,
+    input: OrderAttachmentInput,
+  ): Promise<ServiceOrder>
+  removeRequiredDocument(orderId: string, documentId: string): Promise<ServiceOrder>
 }

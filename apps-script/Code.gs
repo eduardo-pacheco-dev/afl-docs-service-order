@@ -40,6 +40,7 @@ var HEADERS = [
   'endId',
   'anexos',
   'comentarios',
+  'documentosObrigatorios',
 ];
 
 var STATUS_VALUES = ['Aberta', 'Em andamento', 'Aguardando peças', 'Concluída', 'Cancelada'];
@@ -93,6 +94,18 @@ function addServiceOrderComment(orderId, comment) {
 
 function deleteServiceOrderComment(orderId, commentId) {
   return deleteComment_(orderId, commentId);
+}
+
+function addServiceOrderRequiredDocument(orderId, document) {
+  return addRequiredDocument_(orderId, document);
+}
+
+function uploadServiceOrderRequiredDocumentFile(orderId, documentId, file) {
+  return uploadRequiredDocumentFile_(orderId, documentId, file);
+}
+
+function deleteServiceOrderRequiredDocument(orderId, documentId) {
+  return deleteRequiredDocument_(orderId, documentId);
 }
 
 /* -------------------------------------------------------------------------- */

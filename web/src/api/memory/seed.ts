@@ -36,6 +36,7 @@ export function seedOrders(): ServiceOrder[] {
       atualizadoEm: now,
       anexos: [],
       comentarios: [],
+      documentosObrigatorios: [],
     },
     {
       id: 'seed-2',
@@ -62,6 +63,7 @@ export function seedOrders(): ServiceOrder[] {
       atualizadoEm: now,
       anexos: [],
       comentarios: [],
+      documentosObrigatorios: [],
     },
     {
       id: 'seed-3',
@@ -88,6 +90,21 @@ export function seedOrders(): ServiceOrder[] {
       atualizadoEm: now,
       anexos: [],
       comentarios: [],
+      documentosObrigatorios: [
+        {
+          id: 'seed-doc-3',
+          titulo: 'Comprovante de serviço',
+          criadoEm: now,
+          arquivo: {
+            id: 'seed-doc-file-3',
+            nome: 'comprovante-servico.pdf',
+            tipo: 'application/pdf',
+            tamanho: 14,
+            url: 'data:application/pdf;base64,JVBERi0xLjQKJSVFT0Y=',
+            criadoEm: now,
+          },
+        },
+      ],
     },
   ]
 }

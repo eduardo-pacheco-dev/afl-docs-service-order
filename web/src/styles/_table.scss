@@ -70,9 +70,15 @@
 }
 
 .os-link {
+  &,
+  &:visited {
+    color: var(--cds-link-primary-hover);
+  }
+
   text-decoration: none;
 
   &:hover {
+    color: var(--cds-link-primary-hover);
     text-decoration: underline;
   }
 }

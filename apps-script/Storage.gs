@@ -52,7 +52,7 @@ function ensureSheet_(spreadsheet) {
 
   var widths = [
     36, 16, 24, 24, 44, 18, 12, 22, 14, 14, 14, 12, 40, 22, 22, 16, 16, 16, 18, 18, 18, 18, 40,
-    40,
+    40, 40,
   ];
   for (var i = 0; i < widths.length; i++) {
     sheet.setColumnWidth(i + 1, widths[i] * 7);
@@ -91,6 +91,7 @@ function rowToOrder_(headers, row) {
   }
   order.anexos = parseAttachments_(order.anexos);
   order.comentarios = parseComments_(order.comentarios);
+  order.documentosObrigatorios = parseRequiredDocuments_(order.documentosObrigatorios);
   return order;
 }
 
@@ -106,6 +107,9 @@ function orderToRow_(record) {
   return HEADERS.map(function (header) {
     if (header === 'anexos') return JSON.stringify(record.anexos || []);
     if (header === 'comentarios') return JSON.stringify(record.comentarios || []);
+    if (header === 'documentosObrigatorios') {
+      return JSON.stringify(record.documentosObrigatorios || []);
+    }
     var value = record[header];
     return value === null || value === undefined ? '' : value;
   });
@@ -140,6 +144,20 @@ function parseComments_(value) {
   }
 }
 
+function attachmentFromObject_(item) {
+  var id = trim_(item && item.id);
+  if (!id) return null;
+
+  return {
+    id: id,
+    nome: trim_(item.nome) || 'Anexo',
+    tipo: trim_(item.tipo) || 'application/octet-stream',
+    tamanho: Number(item.tamanho) || 0,
+    url: trim_(item.url),
+    criadoEm: trim_(item.criadoEm),
+  };
+}
+
 function parseAttachments_(value) {
   if (Array.isArray(value)) return value;
 
@@ -152,19 +170,43 @@ function parseAttachments_(value) {
 
     var attachments = [];
     for (var i = 0; i < parsed.length; i++) {
-      var item = parsed[i] || {};
-      var id = trim_(item.id);
-      if (!id) continue;
-      attachments.push({
-        id: id,
-        nome: trim_(item.nome) || 'Anexo',
-        tipo: trim_(item.tipo) || 'application/octet-stream',
-        tamanho: Number(item.tamanho) || 0,
-        url: trim_(item.url),
-        criadoEm: trim_(item.criadoEm),
-      });
+      var attachment = attachmentFromObject_(parsed[i]);
+      if (attachment) attachments.push(attachment);
     }
     return attachments;
+  } catch (error) {
+    return [];
+  }
+}
+
+function parseRequiredDocuments_(value) {
+  if (Array.isArray(value)) return value;
+
+  var text = trim_(value);
+  if (!text) return [];
+
+  try {
+    var parsed = JSON.parse(text);
+    if (!Array.isArray(parsed)) return [];
+
+    var documents = [];
+    for (var i = 0; i < parsed.length; i++) {
+      var item = parsed[i] || {};
+      var id = trim_(item.id);
+      var titulo = trim_(item.titulo);
+      if (!id || !titulo) continue;
+
+      documents.push({
+        id: id,
+        titulo: titulo,
+        criadoEm: trim_(item.criadoEm),
+        arquivo:
+          item.arquivo && typeof item.arquivo === 'object'
+            ? attachmentFromObject_(item.arquivo)
+            : null,
+      });
+    }
+    return documents;
   } catch (error) {
     return [];
   }

@@ -4,6 +4,7 @@ import { errorMessage } from '../format'
 import type {
   OrderAttachmentInput,
   OrderCommentInput,
+  RequiredDocumentInput,
   ServiceOrder,
   ServiceOrderInput,
 } from '../types'
@@ -89,6 +90,37 @@ export function useOrders() {
     [replaceOrder],
   )
 
+  const addRequiredDocument = useCallback(
+    async (orderId: string, input: RequiredDocumentInput): Promise<ServiceOrder> => {
+      const updated = await api.addRequiredDocument(orderId, input)
+      replaceOrder(updated)
+      return updated
+    },
+    [replaceOrder],
+  )
+
+  const uploadRequiredDocumentFile = useCallback(
+    async (
+      orderId: string,
+      documentId: string,
+      input: OrderAttachmentInput,
+    ): Promise<ServiceOrder> => {
+      const updated = await api.uploadRequiredDocumentFile(orderId, documentId, input)
+      replaceOrder(updated)
+      return updated
+    },
+    [replaceOrder],
+  )
+
+  const removeRequiredDocument = useCallback(
+    async (orderId: string, documentId: string): Promise<ServiceOrder> => {
+      const updated = await api.removeRequiredDocument(orderId, documentId)
+      replaceOrder(updated)
+      return updated
+    },
+    [replaceOrder],
+  )
+
   const dismissLoadError = useCallback(() => setLoadError(null), [])
 
   return {
@@ -104,5 +136,8 @@ export function useOrders() {
     removeAttachment,
     addComment,
     removeComment,
+    addRequiredDocument,
+    uploadRequiredDocumentFile,
+    removeRequiredDocument,
   }
 }

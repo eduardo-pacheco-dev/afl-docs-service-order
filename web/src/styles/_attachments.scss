@@ -2,11 +2,6 @@
 @use '@carbon/react/scss/spacing' as spacing;
 @use '@carbon/react/scss/type' as type;
 
-.detail-attachments {
-  margin-block-start: spacing.$spacing-08;
-  margin-block-end: 0;
-}
-
 .attachments-panel {
   display: flex;
   flex-direction: column;

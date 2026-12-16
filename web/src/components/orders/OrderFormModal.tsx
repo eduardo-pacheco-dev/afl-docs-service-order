@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react'
 import { InlineNotification, Modal } from '@carbon/react'
 import type { ServiceOrder, ServiceOrderInput } from '../../types'
-import { createEmptyOrderForm, firstMissingRequiredField, orderToForm } from '../../lib/orderForm'
+import {
+  completionRequirementMessage,
+  createEmptyOrderForm,
+  firstMissingRequiredField,
+  orderToForm,
+} from '../../lib/orderForm'
 import { OrderFormFields } from './OrderFormFields'
 
 interface OrderFormModalProps {
@@ -37,6 +42,8 @@ export function OrderFormModal({ open, order, saving, onClose, onSubmit }: Order
   }
 
   const missingRequiredField = firstMissingRequiredField(form)
+  const completionMessage = completionRequirementMessage(order)
+  const completionBlocked = form.status === 'Concluída' && completionMessage !== null
 
   function handleSubmit(): void {
     setAttempted(true)
@@ -44,6 +51,10 @@ export function OrderFormModal({ open, order, saving, onClose, onSubmit }: Order
 
     if (missingRequiredField) {
       document.getElementById(missingRequiredField)?.focus()
+      return
+    }
+    if (completionBlocked) {
+      document.getElementById('order-status')?.focus()
       return
     }
 
@@ -79,7 +90,24 @@ export function OrderFormModal({ open, order, saving, onClose, onSubmit }: Order
         />
       )}
 
-      <OrderFormFields form={form} attempted={attempted} onChange={setField} />
+      {attempted && !missingRequiredField && completionBlocked && (
+        <InlineNotification
+          kind="error"
+          lowContrast
+          hideCloseButton
+          title="Documentos obrigatórios para concluir a OS"
+          subtitle={completionMessage}
+          className="form-notification"
+        />
+      )}
+
+      <OrderFormFields
+        form={form}
+        attempted={attempted}
+        completionBlocked={completionBlocked}
+        completionMessage={completionMessage ?? ''}
+        onChange={setField}
+      />
     </Modal>
   )
 }

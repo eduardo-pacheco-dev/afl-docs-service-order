@@ -35,6 +35,12 @@ function createOrder_(input) {
     var now = new Date().toISOString();
     var sanitized = sanitizeOrder_(input || {});
 
+    if (sanitized.status === 'Concluída') {
+      throw new Error(
+        'Para criar uma OS concluída, primeiro crie a ordem, adicione os documentos obrigatórios e depois altere o status.'
+      );
+    }
+
     var record = {
       id: Utilities.getUuid(),
       numeroOS: sanitized.numeroOS || nextNumeroOS_(sheet),
@@ -60,6 +66,7 @@ function createOrder_(input) {
       endId: sanitized.endId,
       anexos: [],
       comentarios: [],
+      documentosObrigatorios: [],
     };
 
     if (record.status === 'Concluída' && !record.dataConclusao) {
@@ -91,6 +98,11 @@ function updateOrder_(id, input) {
     );
     var sanitized = sanitizeOrder_(input || {});
 
+    if (sanitized.status === 'Concluída') {
+      var completionError = completionRequirementError_(current.documentosObrigatorios || []);
+      if (completionError) throw new Error(completionError);
+    }
+
     var record = {
       id: String(id),
       numeroOS: sanitized.numeroOS || current.numeroOS || nextNumeroOS_(sheet),
@@ -116,6 +128,7 @@ function updateOrder_(id, input) {
       endId: sanitized.endId,
       anexos: current.anexos || [],
       comentarios: current.comentarios || [],
+      documentosObrigatorios: current.documentosObrigatorios || [],
     };
 
     if (record.status === 'Concluída' && !record.dataConclusao) {
@@ -149,6 +162,10 @@ function deleteOrder_(id) {
       sheet.getRange(rowIndex, 1, 1, HEADERS.length).getValues()[0]
     );
     trashAttachmentFiles_(current.anexos || []);
+    var documents = current.documentosObrigatorios || [];
+    for (var i = 0; i < documents.length; i++) {
+      if (documents[i].arquivo) trashAttachmentFiles_([documents[i].arquivo]);
+    }
 
     sheet.deleteRow(rowIndex);
     return { id: String(id) };

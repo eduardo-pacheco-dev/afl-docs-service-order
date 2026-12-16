@@ -2,6 +2,8 @@ import type {
   OrderAttachmentInput,
   OrderCommentInput,
   OrdersApi,
+  RequiredDocument,
+  RequiredDocumentInput,
   ServiceOrder,
   ServiceOrderInput,
 } from '../../types'
@@ -41,10 +43,23 @@ function nextNumeroOS(current: ServiceOrder[]): string {
   return `OS-${year}-${String(max + 1).padStart(4, '0')}`
 }
 
+function completionRequirementError(documents: RequiredDocument[]): string | null {
+  if (documents.length === 0) {
+    return 'Para concluir a OS, adicione ao menos um documento obrigatório na seção Documentos para conclusão.'
+  }
+
+  const pending = documents.filter((document) => !document.arquivo).length
+  if (pending > 0) {
+    return `Para concluir a OS, envie o arquivo de ${pending} documento${pending === 1 ? '' : 's'} obrigatório${pending === 1 ? '' : 's'}.`
+  }
+
+  return null
+}
+
 function toRecord(
   input: ServiceOrderInput,
   current: ServiceOrder[],
-): Omit<ServiceOrder, 'id' | 'anexos' | 'comentarios'> {
+): Omit<ServiceOrder, 'id' | 'anexos' | 'comentarios' | 'documentosObrigatorios'> {
   const now = new Date().toISOString()
   return {
     numeroOS: input.numeroOS?.trim() || nextNumeroOS(current),
@@ -80,12 +95,21 @@ export const memoryApi: OrdersApi = {
   },
 
   create(input: ServiceOrderInput) {
+    if (input.status === 'Concluída') {
+      return Promise.reject(
+        new Error(
+          'Para criar uma OS concluída, primeiro crie a ordem, adicione os documentos obrigatórios e depois altere o status.',
+        ),
+      )
+    }
+
     const current = read()
     const order: ServiceOrder = {
       id: crypto.randomUUID(),
       ...toRecord(input, current),
       anexos: [],
       comentarios: [],
+      documentosObrigatorios: [],
     }
     replace([order, ...current])
     return delay(order)
@@ -97,6 +121,11 @@ export const memoryApi: OrdersApi = {
     if (index < 0) return Promise.reject(new Error('Ordem de serviço não encontrada.'))
 
     const existing = current[index]
+    if (input.status === 'Concluída') {
+      const completionError = completionRequirementError(existing.documentosObrigatorios ?? [])
+      if (completionError) return Promise.reject(new Error(completionError))
+    }
+
     const updated: ServiceOrder = {
       ...existing,
       ...toRecord(input, current),
@@ -106,6 +135,7 @@ export const memoryApi: OrdersApi = {
       atualizadoEm: new Date().toISOString(),
       anexos: existing.anexos ?? [],
       comentarios: existing.comentarios ?? [],
+      documentosObrigatorios: existing.documentosObrigatorios ?? [],
     }
 
     const next = [...current]
@@ -225,6 +255,113 @@ export const memoryApi: OrdersApi = {
     const updated: ServiceOrder = {
       ...existing,
       comentarios: remaining,
+      atualizadoEm: new Date().toISOString(),
+    }
+
+    const next = [...current]
+    next[index] = updated
+    replace(next)
+    return delay(updated)
+  },
+
+  addRequiredDocument(orderId: string, input: RequiredDocumentInput) {
+    const current = read()
+    const index = current.findIndex((order) => order.id === orderId)
+    if (index < 0) return Promise.reject(new Error('Ordem de serviço não encontrada.'))
+
+    const existing = current[index]
+    if (existing.status === 'Concluída') {
+      return Promise.reject(new Error('Reabra a OS para alterar os documentos obrigatórios.'))
+    }
+
+    const titulo = input.titulo.trim()
+    if (!titulo) return Promise.reject(new Error('Informe o título do documento.'))
+    if (titulo.length > 120) {
+      return Promise.reject(new Error('O título deve ter no máximo 120 caracteres.'))
+    }
+
+    const documents = existing.documentosObrigatorios ?? []
+    if (documents.some((document) => document.titulo.toLowerCase() === titulo.toLowerCase())) {
+      return Promise.reject(new Error('Já existe um documento obrigatório com este título.'))
+    }
+
+    const now = new Date().toISOString()
+    const updated: ServiceOrder = {
+      ...existing,
+      documentosObrigatorios: [
+        ...documents,
+        { id: crypto.randomUUID(), titulo, criadoEm: now, arquivo: null },
+      ],
+      atualizadoEm: now,
+    }
+
+    const next = [...current]
+    next[index] = updated
+    replace(next)
+    return delay(updated)
+  },
+
+  uploadRequiredDocumentFile(orderId: string, documentId: string, input: OrderAttachmentInput) {
+    const current = read()
+    const index = current.findIndex((order) => order.id === orderId)
+    if (index < 0) return Promise.reject(new Error('Ordem de serviço não encontrada.'))
+
+    const existing = current[index]
+    if (existing.status === 'Concluída') {
+      return Promise.reject(new Error('Reabra a OS para alterar os documentos obrigatórios.'))
+    }
+    if (!input.nome.trim() || !input.conteudoBase64) {
+      return Promise.reject(new Error('Arquivo inválido.'))
+    }
+
+    const documents = existing.documentosObrigatorios ?? []
+    if (!documents.some((document) => document.id === documentId)) {
+      return Promise.reject(new Error('Documento obrigatório não encontrado.'))
+    }
+
+    const now = new Date().toISOString()
+    const tipo = input.tipo || 'application/octet-stream'
+    const arquivo = {
+      id: crypto.randomUUID(),
+      nome: input.nome.trim(),
+      tipo,
+      tamanho: input.tamanho,
+      url: `data:${tipo};base64,${input.conteudoBase64}`,
+      criadoEm: now,
+    }
+    const updated: ServiceOrder = {
+      ...existing,
+      documentosObrigatorios: documents.map((document) =>
+        document.id === documentId ? { ...document, arquivo } : document,
+      ),
+      atualizadoEm: now,
+    }
+
+    const next = [...current]
+    next[index] = updated
+    replace(next)
+    return delay(updated)
+  },
+
+  removeRequiredDocument(orderId: string, documentId: string) {
+    const current = read()
+    const index = current.findIndex((order) => order.id === orderId)
+    if (index < 0) return Promise.reject(new Error('Ordem de serviço não encontrada.'))
+
+    const existing = current[index]
+    if (existing.status === 'Concluída') {
+      return Promise.reject(new Error('Reabra a OS para alterar os documentos obrigatórios.'))
+    }
+
+    const documents = existing.documentosObrigatorios ?? []
+    const remaining = documents.filter((document) => document.id !== documentId)
+    if (remaining.length === documents.length) {
+      return Promise.reject(new Error('Documento obrigatório não encontrado.'))
+    }
+
+    const updated: ServiceOrder = {
+      ...existing,
+      documentosObrigatorios: remaining,
       atualizadoEm: new Date().toISOString(),
     }
 

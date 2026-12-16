@@ -1,31 +1,14 @@
 import { Button, ContainedListItem, Link } from '@carbon/react'
-import {
-  Document,
-  DocumentPdf,
-  Download,
-  Image as ImageIcon,
-  Launch,
-  Table as TableIcon,
-  TrashCan,
-} from '@carbon/icons-react'
+import { Download, Launch, TrashCan } from '@carbon/icons-react'
 import type { OrderAttachment } from '../../types'
 import { formatDateTime, formatFileSize } from '../../format'
-import { attachmentExtension, attachmentTypeLabel, isLocalAttachment } from '../../lib/attachments'
+import { attachmentTypeLabel, isLocalAttachment } from '../../lib/attachments'
+import { attachmentIcon } from './attachmentIcon'
 
 interface AttachmentListItemProps {
   attachment: OrderAttachment
   disabled: boolean
   onRemove: (attachment: OrderAttachment) => void
-}
-
-function attachmentIcon(attachment: OrderAttachment) {
-  const extension = attachmentExtension(attachment.nome)
-  if (extension === 'pdf' || attachment.tipo === 'application/pdf') return DocumentPdf
-  if (attachment.tipo.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp'].includes(extension)) {
-    return ImageIcon
-  }
-  if (['xls', 'xlsx', 'csv'].includes(extension)) return TableIcon
-  return Document
 }
 
 export function AttachmentListItem({ attachment, disabled, onRemove }: AttachmentListItemProps) {

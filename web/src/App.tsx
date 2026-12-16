@@ -7,6 +7,7 @@ import { useToast } from './hooks/useToast'
 import type {
   OrderAttachmentInput,
   OrderCommentInput,
+  RequiredDocumentInput,
   ServiceOrder,
   ServiceOrderInput,
 } from './types'
@@ -33,6 +34,9 @@ function App() {
     removeAttachment,
     addComment,
     removeComment,
+    addRequiredDocument,
+    uploadRequiredDocumentFile,
+    removeRequiredDocument,
   } = useOrders()
   const { route, navigateToList, navigateToDetail } = useHashRoute()
   const { toast, showToast, dismissToast } = useToast()
@@ -167,6 +171,45 @@ function App() {
     [removeComment, showToast],
   )
 
+  const handleAddRequiredDocument = useCallback(
+    async (orderId: string, input: RequiredDocumentInput): Promise<ServiceOrder> => {
+      const updated = await addRequiredDocument(orderId, input)
+      showToast({
+        kind: 'success',
+        title: 'Documento obrigatório adicionado',
+        subtitle: input.titulo,
+      })
+      return updated
+    },
+    [addRequiredDocument, showToast],
+  )
+
+  const handleUploadRequiredDocumentFile = useCallback(
+    async (
+      orderId: string,
+      documentId: string,
+      input: OrderAttachmentInput,
+    ): Promise<ServiceOrder> => {
+      const updated = await uploadRequiredDocumentFile(orderId, documentId, input)
+      showToast({ kind: 'success', title: 'Arquivo enviado', subtitle: input.nome })
+      return updated
+    },
+    [uploadRequiredDocumentFile, showToast],
+  )
+
+  const handleRemoveRequiredDocument = useCallback(
+    async (orderId: string, documentId: string): Promise<ServiceOrder> => {
+      const updated = await removeRequiredDocument(orderId, documentId)
+      showToast({
+        kind: 'success',
+        title: 'Documento obrigatório removido',
+        subtitle: updated.numeroOS,
+      })
+      return updated
+    },
+    [removeRequiredDocument, showToast],
+  )
+
   const selectedOrder =
     route.name === 'detail' ? (orders.find((order) => order.id === route.orderId) ?? null) : null
 
@@ -190,6 +233,9 @@ function App() {
             onRemoveAttachment={handleRemoveAttachment}
             onAddComment={handleAddComment}
             onRemoveComment={handleRemoveComment}
+            onAddRequiredDocument={handleAddRequiredDocument}
+            onUploadRequiredDocumentFile={handleUploadRequiredDocumentFile}
+            onRemoveRequiredDocument={handleRemoveRequiredDocument}
           />
         ) : (
           <OrdersPage
