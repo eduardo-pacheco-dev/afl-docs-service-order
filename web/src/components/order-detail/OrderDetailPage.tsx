@@ -6,6 +6,7 @@ import type {
   OrderCommentInput,
   RequiredDocumentInput,
   ServiceOrder,
+  UploadLink,
 } from '../../types'
 import { isOverdue } from '../../format'
 import { PRIORITY_TAG, STATUS_TAG } from '../../orderTags'
@@ -45,6 +46,7 @@ interface OrderDetailPageProps {
     input: OrderAttachmentInput,
   ) => Promise<ServiceOrder>
   onRemoveRequiredDocument: (orderId: string, documentId: string) => Promise<ServiceOrder>
+  onGetUploadLink: (orderId: string, regenerate: boolean) => Promise<UploadLink>
 }
 
 export function OrderDetailPage({
@@ -64,6 +66,7 @@ export function OrderDetailPage({
   onAddRequiredDocument,
   onUploadRequiredDocumentFile,
   onRemoveRequiredDocument,
+  onGetUploadLink,
 }: OrderDetailPageProps) {
   const overdue = order ? isOverdue(order) : false
 
@@ -164,9 +167,11 @@ export function OrderDetailPage({
                   orderId={order.id}
                   status={order.status}
                   documents={order.documentosObrigatorios ?? []}
+                  hasUploadLink={Boolean(order.tokenUploadExterno)}
                   onAdd={onAddRequiredDocument}
                   onUploadFile={onUploadRequiredDocumentFile}
                   onRemove={onRemoveRequiredDocument}
+                  onGetUploadLink={onGetUploadLink}
                 />
                 <OrderAttachmentsSection
                   orderId={order.id}

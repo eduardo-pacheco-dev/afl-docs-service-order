@@ -50,6 +50,19 @@ export interface RequiredDocumentInput {
   titulo: string
 }
 
+export interface UploadLink {
+  token: string
+  url: string
+}
+
+export interface UploadRequestView {
+  numeroOS: string
+  cliente: string
+  vendor: string
+  status: ServiceOrderStatus
+  documentosObrigatorios: RequiredDocument[]
+}
+
 export interface ServiceOrder {
   id: string
   numeroOS: string
@@ -76,6 +89,7 @@ export interface ServiceOrder {
   anexos: OrderAttachment[]
   comentarios: OrderComment[]
   documentosObrigatorios: RequiredDocument[]
+  tokenUploadExterno: string
 }
 
 export type ServiceOrderInput = Omit<
@@ -87,6 +101,7 @@ export type ServiceOrderInput = Omit<
   | 'anexos'
   | 'comentarios'
   | 'documentosObrigatorios'
+  | 'tokenUploadExterno'
 > & {
   numeroOS?: string
 }
@@ -109,4 +124,11 @@ export interface OrdersApi {
     input: OrderAttachmentInput,
   ): Promise<ServiceOrder>
   removeRequiredDocument(orderId: string, documentId: string): Promise<ServiceOrder>
+  getUploadLink(orderId: string, regenerate?: boolean): Promise<UploadLink>
+  getUploadRequest(token: string): Promise<UploadRequestView>
+  uploadRequiredDocumentFileByToken(
+    token: string,
+    documentId: string,
+    input: OrderAttachmentInput,
+  ): Promise<UploadRequestView>
 }

@@ -52,7 +52,7 @@ function ensureSheet_(spreadsheet) {
 
   var widths = [
     36, 16, 24, 24, 44, 18, 12, 22, 14, 14, 14, 12, 40, 22, 22, 16, 16, 16, 18, 18, 18, 18, 40,
-    40, 40,
+    40, 40, 40,
   ];
   for (var i = 0; i < widths.length; i++) {
     sheet.setColumnWidth(i + 1, widths[i] * 7);
@@ -65,6 +65,21 @@ function findRowIndex_(sheet, id) {
   var values = sheet.getDataRange().getValues();
   for (var i = 1; i < values.length; i++) {
     if (String(values[i][0]) === String(id)) return i + 1;
+  }
+  return -1;
+}
+
+function findRowIndexByColumnValue_(sheet, columnName, value) {
+  if (!value) return -1;
+
+  var values = sheet.getDataRange().getValues();
+  if (!values.length) return -1;
+
+  var columnIndex = values[0].map(String).indexOf(columnName);
+  if (columnIndex < 0) return -1;
+
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][columnIndex]) === String(value)) return i + 1;
   }
   return -1;
 }

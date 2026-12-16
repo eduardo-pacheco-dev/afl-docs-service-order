@@ -7,9 +7,10 @@ import type {
   RequiredDocumentInput,
   ServiceOrder,
   ServiceOrderInput,
+  UploadLink,
 } from '../types'
 
-export function useOrders() {
+export function useOrders(autoLoad = true) {
   const [orders, setOrders] = useState<ServiceOrder[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -27,8 +28,9 @@ export function useOrders() {
   }, [])
 
   useEffect(() => {
+    if (!autoLoad) return
     void loadOrders()
-  }, [loadOrders])
+  }, [autoLoad, loadOrders])
 
   const replaceOrder = useCallback((updated: ServiceOrder) => {
     setOrders((previous) => previous.map((order) => (order.id === updated.id ? updated : order)))
@@ -121,6 +123,12 @@ export function useOrders() {
     [replaceOrder],
   )
 
+  const getUploadLink = useCallback(
+    (orderId: string, regenerate = false): Promise<UploadLink> =>
+      api.getUploadLink(orderId, regenerate),
+    [],
+  )
+
   const dismissLoadError = useCallback(() => setLoadError(null), [])
 
   return {
@@ -139,5 +147,6 @@ export function useOrders() {
     addRequiredDocument,
     uploadRequiredDocumentFile,
     removeRequiredDocument,
+    getUploadLink,
   }
 }

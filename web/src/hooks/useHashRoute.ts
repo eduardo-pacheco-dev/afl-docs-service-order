@@ -1,20 +1,32 @@
 import { useCallback, useEffect, useState } from 'react'
 
-export type Route = { name: 'list' } | { name: 'detail'; orderId: string }
+export type Route =
+  { name: 'list' } | { name: 'detail'; orderId: string } | { name: 'upload'; token: string }
 
 const LIST_ROUTE: Route = { name: 'list' }
 
 function parseRouteFromHash(hash: string): Route | null {
   if (hash === '#/ordens' || hash === '#/ordens/') return LIST_ROUTE
 
-  const match = /^#\/ordens\/([^/?#]+)\/?$/.exec(hash)
-  if (!match) return null
-
-  try {
-    return { name: 'detail', orderId: decodeURIComponent(match[1]) }
-  } catch {
-    return LIST_ROUTE
+  const detailMatch = /^#\/ordens\/([^/?#]+)\/?$/.exec(hash)
+  if (detailMatch) {
+    try {
+      return { name: 'detail', orderId: decodeURIComponent(detailMatch[1]) }
+    } catch {
+      return LIST_ROUTE
+    }
   }
+
+  const uploadMatch = /^#\/upload\/([^/?#]+)\/?$/.exec(hash)
+  if (uploadMatch) {
+    try {
+      return { name: 'upload', token: decodeURIComponent(uploadMatch[1]) }
+    } catch {
+      return { name: 'upload', token: uploadMatch[1] }
+    }
+  }
+
+  return null
 }
 
 function scrollAppToTop(): void {

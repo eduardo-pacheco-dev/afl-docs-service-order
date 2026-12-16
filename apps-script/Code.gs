@@ -41,6 +41,7 @@ var HEADERS = [
   'anexos',
   'comentarios',
   'documentosObrigatorios',
+  'tokenUploadExterno',
 ];
 
 var STATUS_VALUES = ['Aberta', 'Em andamento', 'Aguardando peças', 'Concluída', 'Cancelada'];
@@ -106,6 +107,18 @@ function uploadServiceOrderRequiredDocumentFile(orderId, documentId, file) {
 
 function deleteServiceOrderRequiredDocument(orderId, documentId) {
   return deleteRequiredDocument_(orderId, documentId);
+}
+
+function getServiceOrderUploadLink(orderId, regenerate) {
+  return getOrCreateUploadLink_(orderId, regenerate);
+}
+
+function getServiceOrderUploadRequest(token) {
+  return getUploadRequestByToken_(token);
+}
+
+function uploadServiceOrderRequiredDocumentFileByToken(token, documentId, file) {
+  return uploadRequiredDocumentFileByToken_(token, documentId, file);
 }
 
 /* -------------------------------------------------------------------------- */

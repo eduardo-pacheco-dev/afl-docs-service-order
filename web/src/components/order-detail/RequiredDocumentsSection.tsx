@@ -1,36 +1,23 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import {
-  Button,
-  InlineLoading,
-  InlineNotification,
-  Link,
-  Tag,
-  TextInput,
-  Tile,
-} from '@carbon/react'
-import { Add, Download, Launch, TrashCan, Upload } from '@carbon/icons-react'
+import { Button, InlineLoading, InlineNotification, Link, TextInput, Tile } from '@carbon/react'
+import { Add, Copy, Launch, Link as LinkIcon, Renew, TrashCan } from '@carbon/icons-react'
 import type {
   OrderAttachmentInput,
   RequiredDocument,
   RequiredDocumentInput,
   ServiceOrder,
   ServiceOrderStatus,
+  UploadLink,
 } from '../../types'
-import { errorMessage, formatDateTime, formatFileSize } from '../../format'
-import {
-  ATTACHMENT_ACCEPT,
-  attachmentTypeLabel,
-  fileMimeType,
-  isLocalAttachment,
-  readFileAsBase64,
-  validateAttachmentFiles,
-} from '../../lib/attachments'
-import { attachmentIcon } from './attachmentIcon'
+import { errorMessage } from '../../format'
+import { fileMimeType, readFileAsBase64, validateAttachmentFiles } from '../../lib/attachments'
+import { RequiredDocumentUploadItem } from './RequiredDocumentUploadItem'
 
 interface RequiredDocumentsSectionProps {
   orderId: string
   status: ServiceOrderStatus
   documents: RequiredDocument[]
+  hasUploadLink: boolean
   onAdd: (orderId: string, input: RequiredDocumentInput) => Promise<ServiceOrder>
   onUploadFile: (
     orderId: string,
@@ -38,21 +25,38 @@ interface RequiredDocumentsSectionProps {
     input: OrderAttachmentInput,
   ) => Promise<ServiceOrder>
   onRemove: (orderId: string, documentId: string) => Promise<ServiceOrder>
+  onGetUploadLink: (orderId: string, regenerate: boolean) => Promise<UploadLink>
 }
 
 export function RequiredDocumentsSection({
   orderId,
   status,
   documents,
+  hasUploadLink,
   onAdd,
   onUploadFile,
   onRemove,
+  onGetUploadLink,
 }: RequiredDocumentsSectionProps) {
   const [title, setTitle] = useState('')
   const [attempted, setAttempted] = useState(false)
   const [busy, setBusy] = useState(false)
   const [statusText, setStatusText] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [link, setLink] = useState<UploadLink | null>(null)
+  const [linkBusy, setLinkBusy] = useState(false)
+  const [copyFeedback, setCopyFeedback] = useState('')
+
+  useEffect(() => {
+    setTitle('')
+    setAttempted(false)
+    setBusy(false)
+    setStatusText('')
+    setError(null)
+    setLink(null)
+    setLinkBusy(false)
+    setCopyFeedback('')
+  }, [orderId])
 
   const locked = status === 'Concluída'
   const uploaded = documents.filter((doc) => doc.arquivo !== null).length
@@ -141,8 +145,30 @@ export function RequiredDocumentsSection({
     }
   }
 
-  function openFilePicker(documentId: string): void {
-    document.getElementById(`required-document-file-${documentId}`)?.click()
+  async function handleGetLink(regenerate: boolean): Promise<void> {
+    if (linkBusy) return
+
+    setError(null)
+    setCopyFeedback('')
+    setLinkBusy(true)
+    try {
+      setLink(await onGetUploadLink(orderId, regenerate))
+    } catch (linkError) {
+      setError(errorMessage(linkError))
+    } finally {
+      setLinkBusy(false)
+    }
+  }
+
+  async function handleCopyLink(): Promise<void> {
+    if (!link) return
+
+    try {
+      await navigator.clipboard.writeText(link.url)
+      setCopyFeedback('Link copiado!')
+    } catch {
+      setError('Não foi possível copiar automaticamente. Selecione o link e copie manualmente.')
+    }
   }
 
   return (
@@ -160,6 +186,82 @@ export function RequiredDocumentsSection({
             ? 'Documentos bloqueados após a conclusão da OS. Reabra a OS para alterar.'
             : 'Adicione os documentos obrigatórios com um título e envie um arquivo em cada um. A OS só pode ser concluída quando todos estiverem enviados.'}
         </p>
+
+        {!locked && (
+          <div className="upload-link-block">
+            <div className="upload-link-block__header">
+              <div>
+                <h3 className="upload-link-block__title">Link externo para upload</h3>
+                <p className="required-documents-helper">
+                  Compartilhe com o responsável para enviar os arquivos sem acessar o restante do
+                  app.
+                </p>
+              </div>
+              {!link && (
+                <Button
+                  kind="tertiary"
+                  renderIcon={LinkIcon}
+                  disabled={linkBusy}
+                  onClick={() => void handleGetLink(false)}
+                >
+                  {linkBusy
+                    ? 'Gerando...'
+                    : hasUploadLink
+                      ? 'Exibir link externo'
+                      : 'Gerar link externo'}
+                </Button>
+              )}
+            </div>
+
+            {link && (
+              <div className="upload-link-block__content">
+                <TextInput
+                  id="upload-link-url"
+                  labelText="Link externo"
+                  value={link.url}
+                  readOnly
+                  onClick={(event) => (event.currentTarget as HTMLInputElement).select()}
+                />
+                <div className="upload-link-block__actions">
+                  <Button
+                    kind="primary"
+                    size="sm"
+                    renderIcon={Copy}
+                    onClick={() => void handleCopyLink()}
+                  >
+                    Copiar link
+                  </Button>
+                  <Link
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    renderIcon={Launch}
+                    className="upload-link-block__open"
+                  >
+                    Abrir link
+                  </Link>
+                  <Button
+                    kind="ghost"
+                    size="sm"
+                    renderIcon={Renew}
+                    disabled={linkBusy}
+                    onClick={() => void handleGetLink(true)}
+                  >
+                    {linkBusy ? 'Gerando...' : 'Gerar novo link'}
+                  </Button>
+                  {copyFeedback && (
+                    <span className="upload-link-block__feedback" role="status">
+                      {copyFeedback}
+                    </span>
+                  )}
+                </div>
+                <p className="upload-link-block__hint">
+                  Gerar um novo link invalida o link anterior.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
         {!locked && (
           <form
@@ -210,117 +312,29 @@ export function RequiredDocumentsSection({
           </p>
         ) : (
           <ul className="required-documents-list">
-            {documents.map((doc) => {
-              const file = doc.arquivo
-              const local = file ? isLocalAttachment(file.url) : false
-              const FileIcon = file ? attachmentIcon(file) : null
-              const inputId = `required-document-file-${doc.id}`
-
-              return (
-                <li key={doc.id} className="required-document">
-                  <div className="required-document__header">
-                    <div className="required-document__title-wrap">
-                      <span className="required-document__title">{doc.titulo}</span>
-                      <Tag type={file ? 'green' : 'gray'} size="sm">
-                        {file ? 'Enviado' : 'Pendente'}
-                      </Tag>
-                    </div>
-                    {!locked && (
-                      <Button
-                        kind="ghost"
-                        size="sm"
-                        hasIconOnly
-                        renderIcon={TrashCan}
-                        iconDescription={`Remover documento ${doc.titulo}`}
-                        tooltipPosition="left"
-                        disabled={busy}
-                        onClick={() => void handleRemove(doc)}
-                      />
-                    )}
-                  </div>
-
-                  {file ? (
-                    <div className="required-document__file">
-                      <span className="required-document__file-info">
-                        {FileIcon && (
-                          <FileIcon
-                            size={20}
-                            className="required-document__file-icon"
-                            aria-hidden="true"
-                          />
-                        )}
-                        <span className="required-document__file-text">
-                          <span className="required-document__file-name">{file.nome}</span>
-                          <span className="required-document__file-meta">
-                            {attachmentTypeLabel(file.nome)} · {formatFileSize(file.tamanho)} ·
-                            Enviado em {formatDateTime(file.criadoEm)}
-                          </span>
-                        </span>
-                      </span>
-                      <div className="required-document__actions">
-                        <Link
-                          href={file.url}
-                          target={local ? undefined : '_blank'}
-                          rel={local ? undefined : 'noopener noreferrer'}
-                          download={local ? file.nome : undefined}
-                          renderIcon={local ? Download : Launch}
-                          className="attachment-open"
-                          aria-label={
-                            local ? `Baixar ${file.nome}` : `Abrir ${file.nome} em nova aba`
-                          }
-                        >
-                          {local ? 'Baixar' : 'Abrir'}
-                        </Link>
-                        {!locked && (
-                          <Button
-                            kind="tertiary"
-                            size="sm"
-                            renderIcon={Upload}
-                            disabled={busy}
-                            onClick={() => openFilePicker(doc.id)}
-                          >
-                            Substituir
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="required-document__pending">
-                      <span className="required-document__pending-text">
-                        Nenhum arquivo enviado.
-                      </span>
-                      {!locked && (
-                        <Button
-                          kind="tertiary"
-                          size="sm"
-                          renderIcon={Upload}
-                          disabled={busy}
-                          onClick={() => openFilePicker(doc.id)}
-                        >
-                          Enviar arquivo
-                        </Button>
-                      )}
-                    </div>
-                  )}
-
-                  {!locked && (
-                    <input
-                      id={inputId}
-                      type="file"
-                      tabIndex={-1}
-                      aria-label={`Arquivo do documento ${doc.titulo}`}
-                      className="cds--visually-hidden required-document__file-input"
-                      accept={ATTACHMENT_ACCEPT.join(',')}
-                      onChange={(event) => {
-                        const selected = event.target.files?.[0]
-                        event.target.value = ''
-                        if (selected) void handleFileSelected(doc, selected)
-                      }}
+            {documents.map((doc) => (
+              <RequiredDocumentUploadItem
+                key={doc.id}
+                doc={doc}
+                locked={locked}
+                disabled={busy}
+                onSelectFile={(item, file) => void handleFileSelected(item, file)}
+                removeButton={
+                  !locked ? (
+                    <Button
+                      kind="ghost"
+                      size="sm"
+                      hasIconOnly
+                      renderIcon={TrashCan}
+                      iconDescription={`Remover documento ${doc.titulo}`}
+                      tooltipPosition="left"
+                      disabled={busy}
+                      onClick={() => void handleRemove(doc)}
                     />
-                  )}
-                </li>
-              )
-            })}
+                  ) : undefined
+                }
+              />
+            ))}
           </ul>
         )}
       </Tile>

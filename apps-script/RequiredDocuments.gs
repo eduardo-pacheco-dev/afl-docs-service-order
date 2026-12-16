@@ -84,7 +84,6 @@ function uploadRequiredDocumentFile_(orderId, documentId, file) {
   if (!orderId) throw new Error('Informe o id da ordem.');
   if (!documentId) throw new Error('Informe o id do documento.');
 
-  var validated = validateAttachmentInput_(file);
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
 
@@ -101,66 +100,71 @@ function uploadRequiredDocumentFile_(orderId, documentId, file) {
       throw new Error('Reabra a OS para alterar os documentos obrigatórios.');
     }
 
-    var documents = current.documentosObrigatorios || [];
-    var targetIndex = -1;
-    for (var i = 0; i < documents.length; i++) {
-      if (String(documents[i].id) === String(documentId)) {
-        targetIndex = i;
-        break;
-      }
-    }
-    if (targetIndex < 0) throw new Error('Documento obrigatório não encontrado.');
-
-    var folder = getAttachmentFolder_();
-    var driveFile = folder.createFile(
-      Utilities.newBlob(validated.bytes, validated.tipo, validated.nome)
-    );
-    try {
-      driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    } catch (sharingError) {
-      // Mantém o arquivo salvo mesmo se a política do domínio bloquear o link.
-    }
-
-    var now = new Date().toISOString();
-    var arquivo = {
-      id: driveFile.getId(),
-      nome: validated.nome,
-      tipo: validated.tipo,
-      tamanho: validated.bytes.length,
-      url: driveFile.getUrl(),
-      criadoEm: now,
-    };
-
-    var previousFile = documents[targetIndex].arquivo;
-    var updatedDocuments = documents.map(function (document, index) {
-      return index === targetIndex ? Object.assign({}, document, { arquivo: arquivo }) : document;
-    });
-
-    var record = current;
-    record.documentosObrigatorios = updatedDocuments;
-    record.atualizadoEm = now;
-
-    try {
-      sheet
-        .getRange(rowIndex, 1, 1, HEADERS.length)
-        .setNumberFormat('@')
-        .setValues([orderToRow_(record)]);
-    } catch (writeError) {
-      try {
-        driveFile.setTrashed(true);
-      } catch (trashError) {
-        // Ignora falha ao limpar o arquivo recém-criado.
-      }
-      throw writeError;
-    }
-
-    if (previousFile && previousFile.id) trashAttachmentFiles_([previousFile]);
-    return record;
+    return uploadRequiredDocumentFileAtRow_(sheet, rowIndex, current, documentId, file);
   } finally {
     lock.releaseLock();
   }
 }
 
+function uploadRequiredDocumentFileAtRow_(sheet, rowIndex, current, documentId, file) {
+  var validated = validateAttachmentInput_(file);
+  var documents = current.documentosObrigatorios || [];
+  var targetIndex = -1;
+
+  for (var i = 0; i < documents.length; i++) {
+    if (String(documents[i].id) === String(documentId)) {
+      targetIndex = i;
+      break;
+    }
+  }
+  if (targetIndex < 0) throw new Error('Documento obrigatório não encontrado.');
+
+  var folder = getAttachmentFolder_();
+  var driveFile = folder.createFile(
+    Utilities.newBlob(validated.bytes, validated.tipo, validated.nome)
+  );
+  try {
+    driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  } catch (sharingError) {
+    // Mantém o arquivo salvo mesmo se a política do domínio bloquear o link.
+  }
+
+  var now = new Date().toISOString();
+  var arquivo = {
+    id: driveFile.getId(),
+    nome: validated.nome,
+    tipo: validated.tipo,
+    tamanho: validated.bytes.length,
+    url: driveFile.getUrl(),
+    criadoEm: now,
+  };
+
+  var previousFile = documents[targetIndex].arquivo;
+  var updatedDocuments = documents.map(function (document, index) {
+    return index === targetIndex ? Object.assign({}, document, { arquivo: arquivo }) : document;
+  });
+
+  var record = current;
+  record.documentosObrigatorios = updatedDocuments;
+  record.atualizadoEm = now;
+
+  try {
+    sheet
+      .getRange(rowIndex, 1, 1, HEADERS.length)
+      .setNumberFormat('@')
+      .setValues([orderToRow_(record)]);
+  } catch (writeError) {
+    try {
+      driveFile.setTrashed(true);
+    } catch (trashError) {
+      // Ignora falha ao limpar o arquivo recém-criado.
+    }
+    throw writeError;
+  }
+
+  if (previousFile && previousFile.id) trashAttachmentFiles_([previousFile]);
+  return record;
+}
 function deleteRequiredDocument_(orderId, documentId) {
   if (!orderId) throw new Error('Informe o id da ordem.');
   if (!documentId) throw new Error('Informe o id do documento.');

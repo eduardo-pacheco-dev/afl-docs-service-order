@@ -1,7 +1,7 @@
 import { Header, HeaderName, SkipToContent } from '@carbon/react'
 
 interface AppHeaderProps {
-  onHome: () => void
+  onHome?: () => void
 }
 
 export function AppHeader({ onHome }: AppHeaderProps) {
@@ -14,7 +14,7 @@ export function AppHeader({ onHome }: AppHeaderProps) {
           prefix="AFL"
           onClick={(event) => {
             event.preventDefault()
-            onHome()
+            onHome?.()
           }}
         >
           Ordens de Serviço

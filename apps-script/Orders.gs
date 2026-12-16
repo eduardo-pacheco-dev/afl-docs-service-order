@@ -67,6 +67,7 @@ function createOrder_(input) {
       anexos: [],
       comentarios: [],
       documentosObrigatorios: [],
+      tokenUploadExterno: '',
     };
 
     if (record.status === 'Concluída' && !record.dataConclusao) {
@@ -129,6 +130,7 @@ function updateOrder_(id, input) {
       anexos: current.anexos || [],
       comentarios: current.comentarios || [],
       documentosObrigatorios: current.documentosObrigatorios || [],
+      tokenUploadExterno: current.tokenUploadExterno || '',
     };
 
     if (record.status === 'Concluída' && !record.dataConclusao) {

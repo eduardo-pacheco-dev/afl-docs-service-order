@@ -37,6 +37,7 @@ export function seedOrders(): ServiceOrder[] {
       anexos: [],
       comentarios: [],
       documentosObrigatorios: [],
+      tokenUploadExterno: '',
     },
     {
       id: 'seed-2',
@@ -64,6 +65,7 @@ export function seedOrders(): ServiceOrder[] {
       anexos: [],
       comentarios: [],
       documentosObrigatorios: [],
+      tokenUploadExterno: '',
     },
     {
       id: 'seed-3',
@@ -105,6 +107,7 @@ export function seedOrders(): ServiceOrder[] {
           },
         },
       ],
+      tokenUploadExterno: '',
     },
   ]
 }

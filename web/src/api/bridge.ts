@@ -5,6 +5,8 @@ import type {
   RequiredDocumentInput,
   ServiceOrder,
   ServiceOrderInput,
+  UploadLink,
+  UploadRequestView,
 } from '../types'
 
 interface ScriptRunner {
@@ -36,6 +38,9 @@ const SERVER_METHODS = {
   addRequiredDocument: 'addServiceOrderRequiredDocument',
   uploadRequiredDocumentFile: 'uploadServiceOrderRequiredDocumentFile',
   removeRequiredDocument: 'deleteServiceOrderRequiredDocument',
+  getUploadLink: 'getServiceOrderUploadLink',
+  getUploadRequest: 'getServiceOrderUploadRequest',
+  uploadRequiredDocumentFileByToken: 'uploadServiceOrderRequiredDocumentFileByToken',
 } as const
 
 function getRunner(): ScriptRunner | undefined {
@@ -123,5 +128,26 @@ export const bridgeApi: OrdersApi = {
 
   removeRequiredDocument(orderId: string, documentId: string) {
     return call<ServiceOrder>(SERVER_METHODS.removeRequiredDocument, orderId, documentId)
+  },
+
+  getUploadLink(orderId: string, regenerate = false) {
+    return call<UploadLink>(SERVER_METHODS.getUploadLink, orderId, regenerate)
+  },
+
+  getUploadRequest(token: string) {
+    return call<UploadRequestView>(SERVER_METHODS.getUploadRequest, token)
+  },
+
+  uploadRequiredDocumentFileByToken(
+    token: string,
+    documentId: string,
+    input: OrderAttachmentInput,
+  ) {
+    return call<UploadRequestView>(
+      SERVER_METHODS.uploadRequiredDocumentFileByToken,
+      token,
+      documentId,
+      input,
+    )
   },
 }

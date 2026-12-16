@@ -17,10 +17,12 @@ import { OrderFormModal } from './components/orders/OrderFormModal'
 import { OrdersPage } from './components/orders/OrdersPage'
 import { AppHeader } from './components/layout/AppHeader'
 import { AppToast } from './components/layout/AppToast'
+import { ExternalUploadPage } from './components/upload/ExternalUploadPage'
 
 const LOCAL_MODE = api.mode === 'local'
 
 function App() {
+  const { route, navigateToList, navigateToDetail } = useHashRoute()
   const {
     orders,
     loading,
@@ -37,8 +39,8 @@ function App() {
     addRequiredDocument,
     uploadRequiredDocumentFile,
     removeRequiredDocument,
-  } = useOrders()
-  const { route, navigateToList, navigateToDetail } = useHashRoute()
+    getUploadLink,
+  } = useOrders(route.name !== 'upload')
   const { toast, showToast, dismissToast } = useToast()
 
   const [formOpen, setFormOpen] = useState(false)
@@ -210,15 +212,23 @@ function App() {
     [removeRequiredDocument, showToast],
   )
 
+  const handleGetUploadLink = useCallback(
+    (orderId: string, regenerate: boolean) => getUploadLink(orderId, regenerate),
+    [getUploadLink],
+  )
+
   const selectedOrder =
     route.name === 'detail' ? (orders.find((order) => order.id === route.orderId) ?? null) : null
+  const isExternalUpload = route.name === 'upload'
 
   return (
     <>
-      <AppHeader onHome={navigateToList} />
+      <AppHeader onHome={isExternalUpload ? undefined : navigateToList} />
 
       <div className="app-scroll">
-        {route.name === 'detail' ? (
+        {route.name === 'upload' ? (
+          <ExternalUploadPage token={route.token} />
+        ) : route.name === 'detail' ? (
           <OrderDetailPage
             order={selectedOrder}
             loading={loading}
@@ -236,6 +246,7 @@ function App() {
             onAddRequiredDocument={handleAddRequiredDocument}
             onUploadRequiredDocumentFile={handleUploadRequiredDocumentFile}
             onRemoveRequiredDocument={handleRemoveRequiredDocument}
+            onGetUploadLink={handleGetUploadLink}
           />
         ) : (
           <OrdersPage
@@ -253,23 +264,27 @@ function App() {
         )}
       </div>
 
-      <OrderFormModal
-        open={formOpen}
-        order={editing}
-        saving={saving}
-        onClose={closeForm}
-        onSubmit={(input) => void handleSubmit(input)}
-      />
+      {!isExternalUpload && (
+        <>
+          <OrderFormModal
+            open={formOpen}
+            order={editing}
+            saving={saving}
+            onClose={closeForm}
+            onSubmit={(input) => void handleSubmit(input)}
+          />
 
-      <DeleteOrderModal
-        open={deleteOpen}
-        order={deleting}
-        busy={deletingBusy}
-        onClose={closeDelete}
-        onConfirm={() => void confirmDelete()}
-      />
+          <DeleteOrderModal
+            open={deleteOpen}
+            order={deleting}
+            busy={deletingBusy}
+            onClose={closeDelete}
+            onConfirm={() => void confirmDelete()}
+          />
 
-      <AppToast toast={toast} onDismiss={dismissToast} />
+          <AppToast toast={toast} onDismiss={dismissToast} />
+        </>
+      )}
     </>
   )
 }

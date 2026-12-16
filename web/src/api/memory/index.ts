@@ -6,6 +6,8 @@ import type {
   RequiredDocumentInput,
   ServiceOrder,
   ServiceOrderInput,
+  UploadLink,
+  UploadRequestView,
 } from '../../types'
 import { seedOrders, todayIso } from './seed'
 
@@ -56,10 +58,48 @@ function completionRequirementError(documents: RequiredDocument[]): string | nul
   return null
 }
 
+function toUploadRequestView(order: ServiceOrder): UploadRequestView {
+  return {
+    numeroOS: order.numeroOS,
+    cliente: order.cliente,
+    vendor: order.vendor,
+    status: order.status,
+    documentosObrigatorios: order.documentosObrigatorios ?? [],
+  }
+}
+
+function localUploadToken(orderId: string): string {
+  return `local.${orderId}.${crypto.randomUUID().replace(/-/g, '')}`
+}
+
+function findOrderIndexByUploadToken(current: ServiceOrder[], token: string): number {
+  const storedIndex = current.findIndex((order) => order.tokenUploadExterno === token)
+  if (storedIndex >= 0) return storedIndex
+
+  // Em uma nova aba do modo local o token ainda não está no armazenamento em
+  // memória; o ID da ordem codificado no token local permite encontrá-la.
+  const parts = token.split('.')
+  if (parts.length >= 3 && parts[0] === 'local') {
+    const orderId = parts.slice(1, -1).join('.')
+    const index = current.findIndex((order) => order.id === orderId)
+    if (index >= 0 && !current[index].tokenUploadExterno) return index
+  }
+
+  return -1
+}
+
+function buildLocalUploadUrl(token: string): string {
+  const base = `${window.location.origin}${window.location.pathname}${window.location.search}`
+  return `${base}#/upload/${encodeURIComponent(token)}`
+}
+
 function toRecord(
   input: ServiceOrderInput,
   current: ServiceOrder[],
-): Omit<ServiceOrder, 'id' | 'anexos' | 'comentarios' | 'documentosObrigatorios'> {
+): Omit<
+  ServiceOrder,
+  'id' | 'anexos' | 'comentarios' | 'documentosObrigatorios' | 'tokenUploadExterno'
+> {
   const now = new Date().toISOString()
   return {
     numeroOS: input.numeroOS?.trim() || nextNumeroOS(current),
@@ -110,6 +150,7 @@ export const memoryApi: OrdersApi = {
       anexos: [],
       comentarios: [],
       documentosObrigatorios: [],
+      tokenUploadExterno: '',
     }
     replace([order, ...current])
     return delay(order)
@@ -136,6 +177,7 @@ export const memoryApi: OrdersApi = {
       anexos: existing.anexos ?? [],
       comentarios: existing.comentarios ?? [],
       documentosObrigatorios: existing.documentosObrigatorios ?? [],
+      tokenUploadExterno: existing.tokenUploadExterno ?? '',
     }
 
     const next = [...current]
@@ -369,5 +411,84 @@ export const memoryApi: OrdersApi = {
     next[index] = updated
     replace(next)
     return delay(updated)
+  },
+
+  getUploadLink(orderId: string, regenerate = false) {
+    const current = read()
+    const index = current.findIndex((order) => order.id === orderId)
+    if (index < 0) return Promise.reject(new Error('Ordem de serviço não encontrada.'))
+
+    const existing = current[index]
+    const token =
+      !regenerate && existing.tokenUploadExterno
+        ? existing.tokenUploadExterno
+        : localUploadToken(orderId)
+
+    if (token !== existing.tokenUploadExterno) {
+      const updated: ServiceOrder = {
+        ...existing,
+        tokenUploadExterno: token,
+        atualizadoEm: new Date().toISOString(),
+      }
+      const next = [...current]
+      next[index] = updated
+      replace(next)
+    }
+
+    const link: UploadLink = { token, url: buildLocalUploadUrl(token) }
+    return delay(link)
+  },
+
+  getUploadRequest(token: string) {
+    const current = read()
+    const index = findOrderIndexByUploadToken(current, token)
+    if (index < 0) return Promise.reject(new Error('Link de upload inválido ou expirado.'))
+    return delay(toUploadRequestView(current[index]))
+  },
+
+  uploadRequiredDocumentFileByToken(
+    token: string,
+    documentId: string,
+    input: OrderAttachmentInput,
+  ) {
+    const current = read()
+    const index = findOrderIndexByUploadToken(current, token)
+    if (index < 0) return Promise.reject(new Error('Link de upload inválido ou expirado.'))
+
+    const existing = current[index]
+    if (existing.status === 'Concluída') {
+      return Promise.reject(new Error('Esta OS já foi concluída e não aceita novos arquivos.'))
+    }
+    if (!input.nome.trim() || !input.conteudoBase64) {
+      return Promise.reject(new Error('Arquivo inválido.'))
+    }
+
+    const documents = existing.documentosObrigatorios ?? []
+    if (!documents.some((document) => document.id === documentId)) {
+      return Promise.reject(new Error('Documento obrigatório não encontrado.'))
+    }
+
+    const now = new Date().toISOString()
+    const tipo = input.tipo || 'application/octet-stream'
+    const arquivo = {
+      id: crypto.randomUUID(),
+      nome: input.nome.trim(),
+      tipo,
+      tamanho: input.tamanho,
+      url: `data:${tipo};base64,${input.conteudoBase64}`,
+      criadoEm: now,
+    }
+    const updated: ServiceOrder = {
+      ...existing,
+      documentosObrigatorios: documents.map((document) =>
+        document.id === documentId ? { ...document, arquivo } : document,
+      ),
+      atualizadoEm: now,
+    }
+
+    const next = [...current]
+    next[index] = updated
+    replace(next)
+    return delay(toUploadRequestView(updated))
   },
 }
