@@ -1,0 +1,129 @@
+// Tabela — colunas fixas, células e estado vazio.
+@use '@carbon/react/scss/spacing' as spacing;
+@use '@carbon/react/scss/type' as type;
+
+.orders-table {
+  // Mantém a coluna de ações visível durante a rolagem horizontal.
+  .cds--data-table th:last-child,
+  .cds--data-table td:last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 2;
+  }
+
+  .cds--data-table th:last-child {
+    background-color: var(--cds-layer-accent);
+    box-shadow: -1px 0 0 var(--cds-border-subtle);
+  }
+
+  .cds--data-table tbody tr td:last-child {
+    background-color: var(--cds-layer);
+    box-shadow: -1px 0 0 var(--cds-border-subtle);
+  }
+
+  .cds--data-table--zebra tbody tr:nth-child(even) td:last-child {
+    background-color: var(--cds-layer-accent);
+  }
+
+  .cds--data-table tbody tr:hover td:last-child {
+    background-color: var(--cds-layer-hover);
+  }
+}
+
+.os-number,
+.cell-code {
+  @include type.type-style('code-02');
+
+  font-family: type.font-family('mono');
+  white-space: nowrap;
+}
+
+.cell-strong {
+  @include type.type-style('heading-compact-01');
+}
+
+.cell-block {
+  display: block;
+}
+
+.cell-muted {
+  @include type.type-style('helper-text-01');
+
+  display: block;
+  color: var(--cds-text-secondary);
+}
+
+.col-cliente {
+  min-inline-size: 12rem;
+}
+
+.cell-truncate {
+  max-inline-size: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-value {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.os-link {
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: spacing.$spacing-01;
+}
+
+.actions-header .cds--table-header-label {
+  justify-content: flex-end;
+  text-align: end;
+}
+
+.deadline-late {
+  display: inline-flex;
+  align-items: center;
+  gap: spacing.$spacing-02;
+  color: var(--cds-text-error);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: spacing.$spacing-03;
+  max-inline-size: 32rem;
+  margin-inline: auto;
+  padding-block: spacing.$spacing-09;
+  padding-inline: spacing.$spacing-05;
+  text-align: center;
+}
+
+.empty-state__icon {
+  margin-block-end: spacing.$spacing-02;
+  color: var(--cds-icon-secondary);
+}
+
+.empty-state__title {
+  @include type.type-style('heading-03');
+
+  margin: 0;
+  color: var(--cds-text-primary);
+}
+
+.empty-state__text {
+  @include type.type-style('body-01');
+
+  margin: 0 0 spacing.$spacing-04;
+  color: var(--cds-text-secondary);
+}

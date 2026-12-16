@@ -1,0 +1,17 @@
+// Overlays — container de notificações toast.
+@use '@carbon/react/scss/spacing' as spacing;
+
+.toast-container {
+  position: fixed;
+  inset-block-end: spacing.$spacing-05;
+  inset-inline-end: spacing.$spacing-05;
+  // Acima do conteúdo e do header (8000), porém abaixo de modais (9000).
+  z-index: 8000;
+  inline-size: min(22rem, calc(100% - 2rem));
+
+  .cds--toast-notification {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    margin: 0;
+  }
+}

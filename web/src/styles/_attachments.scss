@@ -1,0 +1,80 @@
+// Anexos — upload e lista de arquivos.
+@use '@carbon/react/scss/spacing' as spacing;
+@use '@carbon/react/scss/type' as type;
+
+.detail-attachments {
+  margin-block-start: spacing.$spacing-08;
+  margin-block-end: 0;
+}
+
+.attachments-panel {
+  display: flex;
+  flex-direction: column;
+  gap: spacing.$spacing-05;
+
+  .cds--inline-notification {
+    margin-block: 0;
+    max-inline-size: none;
+  }
+}
+
+.attachments-upload {
+  .cds--file {
+    inline-size: 100%;
+    max-inline-size: 32rem;
+  }
+
+  .cds--file__drop-container {
+    max-inline-size: none;
+  }
+}
+
+.attachments-helper {
+  @include type.type-style('helper-text-01');
+
+  margin: spacing.$spacing-03 0 0;
+  color: var(--cds-text-secondary);
+}
+
+.attachments-status {
+  display: flex;
+  align-items: center;
+}
+
+.attachments-empty {
+  @include type.type-style('body-compact-01');
+
+  margin: 0;
+  color: var(--cds-text-secondary);
+}
+
+.attachments-list {
+  inline-size: 100%;
+}
+
+.attachment-name {
+  @include type.type-style('heading-compact-01');
+
+  display: block;
+  color: var(--cds-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.attachment-meta {
+  @include type.type-style('helper-text-01');
+
+  display: block;
+  margin-block-start: spacing.$spacing-02;
+  color: var(--cds-text-secondary);
+}
+
+.attachment-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: spacing.$spacing-03;
+}
+
+.attachment-open {
+  white-space: nowrap;
+}

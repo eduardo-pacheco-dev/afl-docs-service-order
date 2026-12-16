@@ -1,0 +1,98 @@
+// Listagem — métricas, barra de busca e filtros.
+@use '@carbon/react/scss/breakpoint' as breakpoint;
+@use '@carbon/react/scss/spacing' as spacing;
+@use '@carbon/react/scss/type' as type;
+
+.metrics-grid {
+  row-gap: spacing.$spacing-05;
+  margin-block-end: spacing.$spacing-07;
+}
+
+.metric-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: spacing.$spacing-03;
+  block-size: 100%;
+  min-block-size: 7.5rem;
+}
+
+.metric-tile__label {
+  @include type.type-style('label-01');
+
+  padding-inline-end: spacing.$spacing-07;
+  color: var(--cds-text-secondary);
+}
+
+.metric-tile__value {
+  @include type.type-style('productive-heading-05');
+
+  color: var(--cds-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-tile__icon {
+  position: absolute;
+  inset-block-start: spacing.$spacing-05;
+  inset-inline-end: spacing.$spacing-05;
+  color: var(--cds-icon-primary);
+
+  &--info {
+    color: var(--cds-support-info);
+  }
+
+  &--inverse {
+    color: var(--cds-support-inverse);
+  }
+
+  &--success {
+    color: var(--cds-support-success);
+  }
+}
+
+.orders-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: spacing.$spacing-05;
+  margin-block-end: spacing.$spacing-06;
+
+  .cds--search {
+    flex: 1 1 16rem;
+    max-inline-size: 30rem;
+  }
+}
+
+.orders-filter {
+  flex: 0 1 13.5rem;
+  min-inline-size: 11.5rem;
+}
+
+.orders-toolbar__clear {
+  flex: 0 0 auto;
+}
+
+@include breakpoint.breakpoint-down(md) {
+  .orders-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: spacing.$spacing-05;
+
+    .cds--search {
+      flex: 0 0 auto;
+      inline-size: 100%;
+      max-inline-size: none;
+    }
+  }
+
+  .orders-filter {
+    flex: 0 0 auto;
+    inline-size: 100%;
+    min-inline-size: 0;
+    max-inline-size: none;
+  }
+
+  .orders-toolbar__clear {
+    align-self: flex-start;
+  }
+}

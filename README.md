@@ -11,7 +11,12 @@ CRUD de ordens de serviço com **front-end e back-end hospedados no Google Apps 
 ```
 .
 ├── apps-script/
-│   ├── Code.gs            # Backend: planilha, CRUD e doGet da interface
+│   ├── Code.gs            # Entrada: doGet, API pública e configuração da planilha
+│   ├── Orders.gs          # CRUD e validação das ordens
+│   ├── Attachments.gs     # Anexos no Google Drive
+│   ├── Comments.gs        # Comentários
+│   ├── Storage.gs         # Acesso à planilha e serialização das linhas
+│   ├── Utils.gs           # Utilitários de texto, datas e valores
 │   ├── index.html         # Interface compilada (gerada por npm run build)
 │   └── appsscript.json
 ├── web/                   # Código-fonte do front-end
@@ -20,15 +25,28 @@ CRUD de ordens de serviço com **front-end e back-end hospedados no Google Apps 
 │   ├── src/
 │   │   ├── api/
 │   │   │   ├── bridge.ts  # Ponte google.script.run
-│   │   │   ├── memory.ts  # Dados de exemplo em memória
+│   │   │   ├── memory/
+│   │   │   │   ├── index.ts  # Adaptador local em memória
+│   │   │   │   └── seed.ts   # Dados de exemplo
 │   │   │   └── index.ts
 │   │   ├── components/
-│   │   ├── App.tsx
-│   │   └── styles.scss
+│   │   │   ├── layout/       # Shell, PageHeader, feedback e toast
+│   │   │   ├── orders/       # Listagem, tabela, filtros e formulário
+│   │   │   └── order-detail/ # Detalhes, anexos e comentários
+│   │   ├── hooks/            # useOrders, useHashRoute e useToast
+│   │   ├── lib/              # Regras puras: filtros, anexos, comentários e formulário
+│   │   ├── styles/           # Parciais SCSS por domínio
+│   │   ├── styles.scss       # Entrada dos estilos Carbon + parciais
+│   │   ├── App.tsx           # Composição da aplicação
+│   │   ├── format.ts
+│   │   ├── orderTags.ts
+│   │   └── types.ts
 │   └── vite.config.ts
 ├── .clasp.json
 └── README.md
 ```
+
+O front-end separa regras puras (`lib/`), estado e efeitos (`hooks/`), componentes de interface por domínio (`components/`) e estilos (`styles/`). No Apps Script, cada arquivo `.gs` tem uma responsabilidade única e compartilha o escopo global da aplicação.
 
 > `apps-script/index.html` é **gerado**. Não edite esse arquivo à mão: altere o React em `web/src` e rode o build novamente.
 
@@ -189,6 +207,6 @@ Aba `Ordens`, uma linha por ordem:
 - **Permissão:** com `executeAs: USER_DEPLOYING`, o script roda com a conta do publicador e acessa a planilha e os anexos no Drive mesmo que o visitante não tenha permissão neles. Com `access: ANYONE`, qualquer pessoa com a URL pode usar o app e gravar dados. Restrinja a implantação (por exemplo, domínio ou “qualquer pessoa com conta Google”) se os dados forem internos. Não há autenticação própria na aplicação.
 - **Cotas:** o Apps Script tem quotas diárias de execução e de tempo por chamada. Para muitos usuários simultâneos, considere paginação e/ou outro backend.
 - **Escala:** `getServiceOrders()` lê a aba inteira a cada listagem. Para milhares de linhas, adicione paginação/filtros no servidor.
-- **Tamanho:** o HTML único gerado tem cerca de 1,7 MB (261 kB gzip), dentro dos limites do Apps Script.
+- **Tamanho:** o HTML único gerado tem cerca de 1,7 MB (262 kB gzip), dentro dos limites do Apps Script.
 - **Tipografia:** o IBM Plex Sans e o IBM Plex Mono são carregados do CDN oficial da IBM (configuração `$use-akamai-cdn` do Carbon), permitido dentro do iframe do `HtmlService`.
 - **Rollup WASM:** `web/package.json` fixa `rollup` para `@rollup/wasm-node` via `overrides`. Isso contorna bloqueios de política do Windows ao binário nativo `.node` e não altera o comportamento do build. Em outro sistema operacional você pode remover o bloco `overrides`.

@@ -1,0 +1,94 @@
+// Base — reset, shell e estrutura de página.
+@use '@carbon/react/scss/breakpoint' as breakpoint;
+@use '@carbon/react/scss/spacing' as spacing;
+@use '@carbon/react/scss/type' as type;
+
+html,
+body,
+#root {
+  block-size: 100%;
+  overflow: hidden;
+}
+
+body {
+  margin: 0;
+  background-color: var(--cds-background);
+  color: var(--cds-text-primary);
+  font-family: type.font-family('sans');
+}
+
+// Reserva o espaço do UI Shell Header fixo (48 px) e mantém a página sem
+// rolagem própria: quem rola é o contêiner abaixo.
+#root > .cds--layer-one {
+  box-sizing: border-box;
+  block-size: 100%;
+  padding-block-start: spacing.$spacing-09;
+  overflow: hidden;
+  background-color: var(--cds-background);
+}
+
+// Área de rolagem abaixo do header. O PageHeader do Carbon espera um
+// contêiner rolável próprio para manter a barra de breadcrumbs fixa sem
+// ficar sob o header.
+.app-scroll {
+  block-size: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  // Mantém o PageHeader (e a barra de breadcrumbs fixa) acima do conteúdo
+  // rolável e das células fixas da tabela.
+  .cds--page-header__next {
+    z-index: 3;
+  }
+
+  // Mantém o breadcrumb em uma única linha também no mobile, onde o Carbon
+  // empilha os itens por padrão e faria o texto vazar da barra de 40 px.
+  .cds--page-header__next .cds--breadcrumb {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+
+  // Em telas pequenas as ações ficam junto ao título; não repetimos os botões
+  // na barra de breadcrumbs para não sobrepor o conteúdo.
+  @include breakpoint.breakpoint-down(md) {
+    .cds--page-header__next .cds--page-header__breadcrumb__actions {
+      display: none;
+    }
+  }
+}
+
+.app-main {
+  padding-block: spacing.$spacing-07 spacing.$spacing-11;
+
+  @include breakpoint.breakpoint-down(md) {
+    padding-block: spacing.$spacing-06 spacing.$spacing-09;
+  }
+}
+
+.app-feedback {
+  margin-block-end: spacing.$spacing-06;
+
+  .cds--inline-notification {
+    margin-block: 0;
+    max-inline-size: none;
+  }
+}
+
+.feedback-stack {
+  display: flex;
+  flex-direction: column;
+  gap: spacing.$spacing-04;
+}
+
+.load-error {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: spacing.$spacing-04;
+
+  .cds--inline-notification {
+    flex: 1 1 20rem;
+    margin-block: 0;
+    max-inline-size: none;
+  }
+}
